@@ -273,7 +273,7 @@ main{align-items:start}
 @keyframes resultDrop{from{opacity:0;transform:translateY(-14px) scale(.85)}to{opacity:1;transform:none}}
 .battleArena #board{width:min(100%,760px,calc(100vh - 170px))}
 .fighterCard{padding-top:38px}
-.turnTimer{display:none;position:absolute;top:8px;left:8px;z-index:6;min-width:58px;padding:3px 9px;border-radius:999px;border:1px solid #7fb6ff;background:#0b1733ee;color:#bfe3ff;font-size:15px;font-weight:900;text-align:center;box-shadow:0 2px 8px #0008}
+.offlineNotice{display:none;margin:6px auto 10px;max-width:680px;padding:9px 13px;border:1px solid #f0b44c;border-radius:12px;background:#4a2d0dcc;color:#ffe0a3;font-weight:800;text-align:center}.offlineNotice.show{display:block}.turnTimer{display:none;position:absolute;top:8px;left:8px;z-index:6;min-width:58px;padding:3px 9px;border-radius:999px;border:1px solid #7fb6ff;background:#0b1733ee;color:#bfe3ff;font-size:15px;font-weight:900;text-align:center;box-shadow:0 2px 8px #0008}
 .turnTimer.show{display:block}
 .turnTimer.warn{color:#ffd36a;border-color:#ffd36a}
 .turnTimer.danger{color:#fff;background:#b3263e;border-color:#ff9aae;animation:timerPulse .45s ease-in-out infinite alternate}
@@ -449,7 +449,7 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 #onlineView .panel{padding:16px}
 #onlineView h2{margin:0 0 6px;font-size:clamp(22px,3vw,30px);text-align:center}
 .onlineLead{margin:0 0 12px;text-align:center;font-size:14px;line-height:1.55;opacity:.9}
-.onlineGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.onlineGrid{display:none!important;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:760px){.onlineGrid{grid-template-columns:minmax(0,1fr)}}
 .onlineCard{display:grid;gap:7px;padding:12px;border-radius:12px;background:#0b1240aa;border:1px solid #86a2ff44;min-width:0}
 .onlineCard h3{margin:0;font-size:18px}
@@ -653,6 +653,12 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 <section id="onlineView" class="hidden"><div class="panel">
 <h2>🌐 連線對戰</h2>
 <p class="onlineLead">不需要伺服器：雙方交換「房間碼」和「回應碼」就能直接連線（P2P）。房主執黑先手，之後每局輪流先手；連線對戰不計金幣與經驗值。</p>
+<div class="onlineCard" id="supabaseMatchCard" style="max-width:680px;margin:12px auto;background:linear-gradient(145deg,#172d58,#101b3b);border:1px solid #68a9ee">
+ <h3 style="text-align:center">🎯 全球隨機配對</h3>
+ <p class="hintsm" style="text-align:center">登入後自動尋找另一位線上玩家，配對成功就直接開始 15×15 五子棋。</p>
+ <div class="row"><button type="button" id="randomMatchBtn">🔎 開始隨機配對</button><button type="button" id="cancelMatchBtn" class="secondary" disabled>取消配對</button></div>
+ <div class="hintsm" style="text-align:center">配對期間請保持此頁面開啟。線上對戰不計金幣與經驗值。</div>
+</div>
 <div class="onlineGrid">
  <div class="onlineCard" id="hostCard">
   <h3>🏠 建立房間（房主）</h3>
@@ -683,6 +689,7 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 <main id="gameMain">
 <section class="panel battlePanel">
 <div class="resultSlot"><div id="resultBanner" class="resultBanner" role="status" aria-live="assertive"></div></div>
+<div id="opponentOfflineNotice" class="offlineNotice" role="status" aria-live="polite">⚠ 對手可能已離線（超過 15 秒未回應）。本局不判負，等待對方重新連線。</div>
 <div class="battleArena">
   <article class="fighterCard playerFighter" id="playerFighter">
     <div class="turnTimer" id="playerTimer" role="timer" aria-label="剩餘下棋時間"></div>
@@ -757,6 +764,7 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 <div class="small">提示：第 8～10 級搜尋較深，電腦思考時間可能較長。此網頁版不需要安裝 Python。</div>
 </aside>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 const N=15, EMPTY=0, PLAYER=1, AI=2, FIVE=1e6, OPEN4=1e5, DANGER=5e4;
@@ -1158,6 +1166,7 @@ function pickTimeoutMove(){
 function onMoveTimeout(){
  if(over||busy||turn!==PLAYER)return;
  const mv=pickTimeoutMove();if(!mv)return;
+ if(mode==="online"){playGameSound("timeout");submitOnlineMove(mv[0],mv[1],true);return;}
  playGameSound("timeout");
  const placed=place(mv[0],mv[1],PLAYER);
  if(placed){autoMark=[mv[0],mv[1]];draw();}
@@ -1264,7 +1273,7 @@ function updateCheckHint(){
 }
 function place(r,c,p){if(over||(busy&&p===PLAYER)||board[r][c])return false;board[r][c]=p;if(p===PLAYER)autoMark=null;stopMoveTimer();hideCheckHint();history.push({r,c,p});last=[r,c];draw();startFlash(r,c);playGameSound("move");if(won(r,c,p)){over=true;const playerWon=p===PLAYER;showResultBanner(playerWon?"🎉 你贏了！":"😢 你輸了！",playerWon?"win":"lose");playGameSound(playerWon?"win":"lose");statusEl.textContent=(playerWon?"🎉 你贏了！":"😢 你輸了！")+(mode==="tournament"?" 即將前往賽程畫面…":"");if(mode==="tournament"){lockResultButtons(true);clearTimeout(resultTimer);resultTimer=setTimeout(()=>{resultTimer=null;lockResultButtons(false);finishTournament(playerWon);},RESULT_DELAY);}else settleMatchReward(playerWon);return true;}if(history.length===N*N){over=true;showResultBanner("🤝 平手！","draw");playGameSound("draw");statusEl.textContent="🤝 平手！";if(mode==="practice"||mode==="ranked"||mode==="online")settleMatchReward(false,true);return true;}return true;}
 function aiMove(){if(over||turn!==AI)return;busy=true;statusEl.textContent="電腦思考中…";setTimeout(()=>{let [r,c]=chooseAI();place(r,c,AI);busy=false;if(!over){turn=PLAYER;statusEl.textContent="輪到你了，請落子。";startMoveTimer();updateCheckHint();}},30);}
-canvas.addEventListener("click",e=>{if(over||busy||turn!==PLAYER)return;let rect=canvas.getBoundingClientRect(),scale=canvas.width/rect.width,x=(e.clientX-rect.left)*scale,y=(e.clientY-rect.top)*scale,c=Math.round((x-40)/40),r=Math.round((y-40)/40);if(!inside(r,c)||Math.hypot(x-(40+c*40),y-(40+r*40))>19)return;if(place(r,c,PLAYER)){if(mode==="online")netSend({t:"move",r,c});if(!over){turn=AI;if(mode==="online")statusEl.textContent="等待對手落子…";else aiMove();}}});
+canvas.addEventListener("click",e=>{if(over||busy||turn!==PLAYER)return;let rect=canvas.getBoundingClientRect(),scale=canvas.width/rect.width,x=(e.clientX-rect.left)*scale,y=(e.clientY-rect.top)*scale,c=Math.round((x-40)/40),r=Math.round((y-40)/40);if(!inside(r,c)||Math.hypot(x-(40+c*40),y-(40+r*40))>19)return;if(mode==="online"){submitOnlineMove(r,c);return;}if(place(r,c,PLAYER)){if(!over){turn=AI;aiMove();}}});
 const roundLabels=["32強","16強","8強","4強","決賽"];
 function newTournament(){
  let pool=names.map((name,i)=>({name,rank:i+1,group:"ABCD"[Math.floor(i/8)]}));
@@ -1971,6 +1980,193 @@ document.querySelectorAll(".copyBtn").forEach(b=>b.addEventListener("click",()=>
 
 /* ---------- 啟動：先顯示主選單 ---------- */
 setView("menu");
+
+/* ---------- Supabase 全球隨機配對（取代舊版手動 WebRTC 房間碼） ---------- */
+const SB_URL="https://qxqruclzxyvfwtmztthr.supabase.co";
+const SB_PUBLISHABLE_KEY="sb_publishable_cP13G7P_tXDUFkt19F4sRQ_tdwwFHPw";
+let sbClient=null, sbUser=null, sbRoomId=null, sbPlayerBlack=null, sbPlayerWhite=null;
+let sbPollTimer=null, sbQueueTimer=null, sbHeartbeatTimer=null, sbBusyMove=false, sbMatchStatus="idle", sbOfflineShown=false;
+function setNetStatus(t){const e=Q("#netStatus");if(e)e.textContent=t;}
+function setMatchButtons(waiting){const a=Q("#randomMatchBtn"),b=Q("#cancelMatchBtn");if(a){a.disabled=!!waiting;a.textContent=waiting?"⏳ 正在尋找對手…":"🔎 開始隨機配對";}if(b)b.disabled=!waiting;}
+function stopSupabasePolling(){if(sbPollTimer){clearInterval(sbPollTimer);sbPollTimer=null;}if(sbQueueTimer){clearInterval(sbQueueTimer);sbQueueTimer=null;}if(sbHeartbeatTimer){clearInterval(sbHeartbeatTimer);sbHeartbeatTimer=null;}}
+async function ensureSupabase(){
+ if(!window.supabase||!window.supabase.createClient)throw new Error("Supabase SDK 載入失敗，請確認網路可連線。");
+ if(!sbClient)sbClient=window.supabase.createClient(SB_URL,SB_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ let {data:{session}}=await sbClient.auth.getSession();
+ if(!session){const {data,error}=await sbClient.auth.signInAnonymously();if(error)throw error;session=data.session;}
+ sbUser=session.user;
+ if(!sbUser)throw new Error("匿名登入未取得玩家識別碼，請重新整理後再試。");
+ return sbUser;
+}
+function resetLobby(){
+ stopSupabasePolling();showOpponentOffline(false);sbRoomId=null;sbPlayerBlack=null;sbPlayerWhite=null;sbMatchStatus="idle";sbBusyMove=false;
+ setMatchButtons(false);setNetStatus("準備就緒。按「開始隨機配對」尋找線上玩家。");
+}
+async function cancelMatchmaking(silent=false){
+ stopSupabasePolling();
+ try{if(sbClient&&sbUser)await sbClient.rpc("cancel_matchmaking");}catch(e){console.warn("cancel matchmaking",e);}
+ sbMatchStatus="idle";setMatchButtons(false);
+ if(!silent)setNetStatus("已取消配對。你可以重新開始尋找對手。");
+}
+async function startRandomMatchmaking(){
+ const btn=Q("#randomMatchBtn");if(btn)btn.disabled=true;
+ try{
+  await ensureSupabase();
+  const {error}=await sbClient.rpc("join_matchmaking");
+  if(error)throw error;
+  sbMatchStatus="waiting";setMatchButtons(true);
+  setNetStatus("🔎 已加入配對佇列，正在尋找另一位玩家…請稍候。");
+  if(sbQueueTimer)clearInterval(sbQueueTimer);
+  sbQueueTimer=setInterval(checkMatchmakingStatus,1400);
+  await checkMatchmakingStatus();
+ }catch(e){console.error(e);setMatchButtons(false);setNetStatus("❌ 無法開始配對："+(e.message||"請確認 Supabase 設定與匿名登入功能。"));}
+}
+async function checkMatchmakingStatus(){
+ if(!sbClient||!sbUser||sbMatchStatus!=="waiting")return;
+ try{
+  const {data,error}=await sbClient.rpc("get_matchmaking_status");if(error)throw error;
+  const st=Array.isArray(data)?data[0]:data;
+  if(!st)return;
+  if(st.status==="matched"&&st.room_id){
+   if(sbQueueTimer){clearInterval(sbQueueTimer);sbQueueTimer=null;}
+   sbRoomId=st.room_id;sbPlayerBlack=st.player_black;sbPlayerWhite=st.player_white;
+   sbMatchStatus="playing";setMatchButtons(false);
+   await enterSupabaseMatch(st);
+  }else if(st.status==="idle"){
+   // Some RPC implementations return idle before their queue insert is visible; keep polling briefly.
+  }
+ }catch(e){console.error(e);setNetStatus("⚠ 配對狀態查詢失敗："+(e.message||"請稍後重試。"));}
+}
+function localOnlineProfile(){
+ return {name:profile.name||"玩家",title:profile.activeTitle||profile.title||"見習棋手",avatar:profile.avatar||"🚀",frame:profile.frame||"gold",background:profile.background||"space",floor:profile.floor||"default",floorMessage:profile.floorMessage||"",petLeft:profile.petLeft||"",petRight:profile.petRight||"",accessoryLeft:profile.accessoryLeft||"",accessoryRight:profile.accessoryRight||""};
+}
+function showOpponentOffline(show){
+ sbOfflineShown=!!show;const el=Q("#opponentOfflineNotice");if(el)el.classList.toggle("show",!!show);
+}
+function applyOpponentProfile(row){
+ if(!row||!sbUser)return;
+ if(!Object.prototype.hasOwnProperty.call(row,"player_black_profile")&&!Object.prototype.hasOwnProperty.call(row,"player_white_profile"))return;
+ const mineBlack=String(sbPlayerBlack)===String(sbUser.id);
+ const op=mineBlack?row.player_white_profile:row.player_black_profile;
+ if(!op||typeof op!=="object")return;
+ setOpponentCard(op.name||"線上玩家",op.title||"隨機配對對手",op.avatar||"🌐", "🌐 真人玩家", "", op);
+}
+async function pingOnlineMatch(){
+ if(!sbClient||!sbRoomId||sbMatchStatus!=="playing"||!sbUser)return;
+ try{
+  const {error}=await sbClient.rpc("ping_online_match",{p_room_id:sbRoomId,p_profile:localOnlineProfile()});
+  if(error)throw error;
+ }catch(e){console.warn("online heartbeat",e);}
+}
+function startOnlineHeartbeat(){
+ if(sbHeartbeatTimer)clearInterval(sbHeartbeatTimer);
+ showOpponentOffline(false);pingOnlineMatch();
+ sbHeartbeatTimer=setInterval(pingOnlineMatch,5000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)pingOnlineMatch();},{passive:true});
+}
+function checkOpponentPresence(row){
+ if(!row||!sbUser)return;
+ if(!Object.prototype.hasOwnProperty.call(row,"player_black_seen_at")&&!Object.prototype.hasOwnProperty.call(row,"player_white_seen_at"))return;
+ const mineBlack=String(sbPlayerBlack)===String(sbUser.id);
+ const seen=mineBlack?row.player_white_seen_at:row.player_black_seen_at;
+ const stale=!seen || (Date.now()-new Date(seen).getTime()>15000);
+ showOpponentOffline(stale && row.status==="playing");
+}
+function boardFromDatabase(raw){
+ const rows=Array.isArray(raw)?raw:[];
+ return Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>{
+  const v=rows[r]&&rows[r][c];if(v==null||v===0||v==="")return 0;
+  return String(v)===String(sbPlayerBlack)?PLAYER:AI;
+ }));
+}
+function applyDatabaseMatch(row){
+ if(!row)return;
+ if(row.board)board=boardFromDatabase(row.board);
+ applyOpponentProfile(row);checkOpponentPresence(row);
+ history=[];last=null;
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(board[r][c])history.push({r,c,p:board[r][c]});
+ if(row.current_turn)turn=String(row.current_turn)===String(sbUser.id)?PLAYER:AI;
+ const finished=row.status==="finished"||!!row.winner;
+ over=finished;busy=false;draw();
+ if(finished){stopMoveTimer();hideCheckHint();
+  const wonByMe=String(row.winner||"")===String(sbUser.id);
+  showResultBanner(wonByMe?"🏆 你贏了！":"😢 你輸了！",wonByMe?"win":"lose");
+  statusEl.textContent=wonByMe?"🏆 恭喜獲勝！對局已結束。":"😢 本局落敗，對局已結束。";
+  Q("#start").textContent="🔁 再來一局（重新配對）";
+ }else{
+  statusEl.textContent=turn===PLAYER?"🌐 輪到你了，請落子（9 秒內）。":"🌐 等待對手落子…";
+  if(turn===PLAYER){if(!moveTimer)startMoveTimer();}else stopMoveTimer();
+ }
+}
+async function enterSupabaseMatch(st){
+ stopSupabasePolling();sbRoomId=st.room_id;sbPlayerBlack=st.player_black;sbPlayerWhite=st.player_white;
+ const mineBlack=String(sbPlayerBlack)===String(sbUser.id);
+ mode="online";entryMode="online";onlineConn=true;onlineStarted=true;level=5;
+ setView("online");
+ setOpponentCard("線上玩家","隨機配對對手","🌐","🌐 真人玩家","",null);
+ showOpponentOffline(false);
+ Q("#extra").textContent="🌐 全球隨機配對：輪到你時點擊棋盤落子，棋步會即時同步。線上對戰不計金幣與經驗值。";
+ first=mineBlack?PLAYER:AI;turn=first;over=false;busy=false;gameRewardPaid=false;
+ board=boardFromDatabase(st.board);applyOpponentProfile(st);checkOpponentPresence(st);history=[];last=null;
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(board[r][c])history.push({r,c,p:board[r][c]});
+ turn=String(st.current_turn)===String(sbUser.id)?PLAYER:AI;
+ draw();updateSideLabels();
+ statusEl.textContent=turn===PLAYER?"🎉 配對成功！你執黑棋，輪到你先下。":"🎉 配對成功！你執白棋，等待黑棋先下。";
+ if(turn===PLAYER)startMoveTimer();
+ setNetStatus("✅ 已成功配對！正在進入線上對戰…");
+ startOnlineHeartbeat();
+ startSupabaseMatchPolling();
+}
+function startSupabaseMatchPolling(){
+ if(sbPollTimer)clearInterval(sbPollTimer);
+ sbPollTimer=setInterval(refreshSupabaseMatch,1000);
+}
+async function refreshSupabaseMatch(){
+ if(!sbClient||!sbRoomId||sbMatchStatus!=="playing")return;
+ try{
+  const {data,error}=await sbClient.from("online_matches").select("id,player_black,player_white,board,current_turn,status,winner,updated_at,player_black_seen_at,player_white_seen_at,player_black_profile,player_white_profile").eq("id",sbRoomId).single();
+  if(error)throw error;
+  if(data){
+   const oldCount=history.length,oldTurn=turn,wasOver=over;
+   applyDatabaseMatch(data);
+   if(history.length>oldCount&&turn===PLAYER&&oldTurn!==PLAYER)playGameSound("move");
+   if(data.status==="finished"){
+    sbMatchStatus="finished";stopSupabasePolling();onlineConn=false;
+   }
+  }
+ }catch(e){console.warn("match refresh",e);}
+}
+async function submitOnlineMove(r,c,automatic=false){
+ if(sbBusyMove||mode!=="online"||over||turn!==PLAYER||!sbRoomId)return;
+ if(!inside(r,c)||board[r][c])return;
+ sbBusyMove=true;stopMoveTimer();
+ try{
+  const {data,error}=await sbClient.rpc("make_online_move",{p_room_id:sbRoomId,p_row:r,p_col:c});
+  if(error)throw error;
+  const result=Array.isArray(data)?data[0]:data;
+  if(result&&result.status&&result.status!=="success")throw new Error("伺服器未接受這一步："+result.status);
+  if(result&&result.board){
+   applyDatabaseMatch({board:result.board,current_turn:result.next_turn,status:result.game_over?"finished":"playing",winner:result.winner});
+   if(automatic)statusEl.textContent="⏰ 9 秒時間到，系統已自動亂數落子。";
+   if(result.game_over){sbMatchStatus="finished";stopSupabasePolling();onlineConn=false;}
+  }else{await refreshSupabaseMatch();}
+ }catch(e){console.error(e);setNetStatus("❌ 落子失敗："+(e.message||"請確認輪到你且該位置仍是空格。"));await refreshSupabaseMatch();if(!over&&turn===PLAYER)startMoveTimer();}
+ finally{sbBusyMove=false;}
+}
+function requestRematch(){
+ if(!sbUser){statusEl.textContent="請返回配對大廳重新登入。";return;}
+ if(!over){statusEl.textContent="對局進行中，結束後才能重新配對。";return;}
+ stopSupabasePolling();sbRoomId=null;sbMatchStatus="idle";onlineConn=false;onlineStarted=false;
+ setView("online-lobby");setNetStatus("按「開始隨機配對」尋找下一位對手。");
+}
+function closeOnline(){
+ stopSupabasePolling();showOpponentOffline(false);onlineConn=false;onlineStarted=false;peerInfo=null;rematchPending=false;
+ if(sbMatchStatus==="waiting")cancelMatchmaking(true);
+}
+Q("#randomMatchBtn").addEventListener("click",startRandomMatchmaking);
+Q("#cancelMatchBtn").addEventListener("click",()=>cancelMatchmaking(false));
+
+
 
 </script>
 </body></html>
