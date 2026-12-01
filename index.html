@@ -689,7 +689,7 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 <main id="gameMain">
 <section class="panel battlePanel">
 <div class="resultSlot"><div id="resultBanner" class="resultBanner" role="status" aria-live="assertive"></div></div>
-<div id="opponentOfflineNotice" class="offlineNotice" role="status" aria-live="polite">⚠ 對手可能已離線（超過 15 秒未回應）。本局不判負，等待對方重新連線。</div>
+<div id="opponentOfflineNotice" class="offlineNotice" role="status" aria-live="polite">⚠ 對手可能已離線（超過 15 秒未回應）。超過 25 秒仍未回應將判對手落敗。</div>
 <div class="battleArena">
   <article class="fighterCard playerFighter" id="playerFighter">
     <div class="turnTimer" id="playerTimer" role="timer" aria-label="剩餘下棋時間"></div>
@@ -1028,7 +1028,7 @@ function clearOpponentArt(){
 }
 function setOpponentCard(name,title,avatar,detail,decor,look){
  document.querySelector("#fighterOpponentName").textContent=name||"宇宙 AI";
- document.querySelector("#fighterOpponentTitle").textContent=title||"星際挑戰者";
+ const _ft=document.querySelector("#fighterOpponentTitle");_ft.style.whiteSpace="";_ft.textContent=title||"星際挑戰者";
  document.querySelector("#fighterOpponentLevel").textContent=detail||"AI Lv.5";
  const decEl=document.querySelector("#opponentDecor");decEl.textContent=decor||"";decEl.style.display=decor?"":"none";
  const av=document.querySelector("#opponentAvatar"),fr=document.querySelector("#opponentAvatarFrame"),ft=document.querySelector("#opponentFloorTrim");clearOpponentArt();
@@ -1985,6 +1985,7 @@ setView("menu");
 const SB_URL="https://qxqruclzxyvfwtmztthr.supabase.co";
 const SB_PUBLISHABLE_KEY="sb_publishable_cP13G7P_tXDUFkt19F4sRQ_tdwwFHPw";
 let sbClient=null, sbUser=null, sbRoomId=null, sbPlayerBlack=null, sbPlayerWhite=null;
+let sbOppSeenVal=null,sbOppSeenAt=0,sbLastPresenceCheck=0,sbForfeitDue=false;
 let sbPollTimer=null, sbQueueTimer=null, sbHeartbeatTimer=null, sbBusyMove=false, sbMatchStatus="idle", sbOfflineShown=false;
 function setNetStatus(t){const e=Q("#netStatus");if(e)e.textContent=t;}
 function setMatchButtons(waiting){const a=Q("#randomMatchBtn"),b=Q("#cancelMatchBtn");if(a){a.disabled=!!waiting;a.textContent=waiting?"⏳ 正在尋找對手…":"🔎 開始隨機配對";}if(b)b.disabled=!waiting;}
@@ -2059,8 +2060,11 @@ function applyOpponentProfile(row){
  const op=mineBlack?row.player_white_profile:row.player_black_profile;
  if(!op||typeof op!=="object")return;
  const opRank=op.lv?`Lv.${parseInt(op.lv)||1} ${zhTitle(op.rank)}`.trim():"";
- const opTitle=[opRank,zhTitle(op.badge)||zhTitle(op.title)].filter((v,i,a)=>v&&a.indexOf(v)===i).join("・")||"隨機配對對手";
- setOpponentCard(op.name||"線上玩家",opTitle,op.avatar||"🌐", "🌐 真人玩家", "", op);
+ const opBadge=zhTitle(op.badge)||zhTitle(op.title);
+ setOpponentCard(op.name||"線上玩家",opRank||opBadge||"隨機配對對手",op.avatar||"🌐", "🌐 真人玩家", "", op);
+ // 段位一行、稱號換到下一行
+ const tEl=document.querySelector("#fighterOpponentTitle");
+ if(tEl){tEl.style.whiteSpace="pre-line";tEl.textContent=(opRank&&opBadge&&opBadge!==opRank)?opRank+"\n"+opBadge:(opRank||opBadge||"隨機配對對手");}
 }
 async function pingOnlineMatch(){
  if(!sbClient||!sbRoomId||sbMatchStatus!=="playing"||!sbUser)return;
@@ -2080,8 +2084,22 @@ function checkOpponentPresence(row){
  if(!Object.prototype.hasOwnProperty.call(row,"player_black_seen_at")&&!Object.prototype.hasOwnProperty.call(row,"player_white_seen_at"))return;
  const mineBlack=String(sbPlayerBlack)===String(sbUser.id);
  const seen=mineBlack?row.player_white_seen_at:row.player_black_seen_at;
- const stale=!seen || (Date.now()-new Date(seen).getTime()>15000);
- showOpponentOffline(stale && row.status==="playing");
+ const now=Date.now();
+ // 用「本機時間」計算對手多久沒有更新心跳（避免兩邊時鐘不同步）；自己網路中斷／分頁被凍結後恢復時重新計時，避免誤判
+ if(!sbOppSeenAt||seen!==sbOppSeenVal||now-sbLastPresenceCheck>6000){sbOppSeenVal=seen;sbOppSeenAt=now;}
+ sbLastPresenceCheck=now;
+ const idle=now-sbOppSeenAt;
+ const playing=row.status==="playing";
+ showOpponentOffline(playing&&idle>15000);
+ sbForfeitDue=playing&&idle>25000;
+}
+function forfeitOfflineOpponent(){
+ sbForfeitDue=false;if(over||mode!=="online")return;
+ over=true;busy=false;stopMoveTimer();hideCheckHint();
+ sbMatchStatus="finished";stopSupabasePolling();onlineConn=false;showOpponentOffline(false);
+ showResultBanner("🏆 你贏了！","win");
+ statusEl.textContent="🏆 對手離線超過 25 秒，判定對手落敗，你獲勝！";
+ const st=Q("#start");if(st)st.textContent="🔁 再來一局（重新配對）";
 }
 function boardFromDatabase(raw){
  if(typeof raw==="string"){try{raw=JSON.parse(raw);}catch(e){raw=[];}}
@@ -2118,6 +2136,7 @@ function applyDatabaseMatch(row){
  }else{
   statusEl.textContent=turn===PLAYER?"🌐 輪到你了，請落子（9 秒內）。":"🌐 等待對手落子…";
   if(turn===PLAYER){if(!moveTimer)startMoveTimer();}else stopMoveTimer();
+  if(sbForfeitDue)forfeitOfflineOpponent();
  }
 }
 async function enterSupabaseMatch(st){
@@ -2126,7 +2145,7 @@ async function enterSupabaseMatch(st){
  mode="online";entryMode="online";onlineConn=true;onlineStarted=true;level=5;
  setView("online");
  setOpponentCard("線上玩家","隨機配對對手","🌐","🌐 真人玩家","",null);
- showOpponentOffline(false);
+ sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
  Q("#extra").textContent="🌐 全球隨機配對：輪到你時點擊棋盤落子，棋步會即時同步。線上對戰不計金幣與經驗值。";
  first=mineBlack?PLAYER:AI;turn=first;over=false;busy=false;gameRewardPaid=false;
  board=boardFromDatabase(st.board);applyOpponentProfile(st);checkOpponentPresence(st);history=[];last=null;
