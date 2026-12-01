@@ -2037,8 +2037,17 @@ async function checkMatchmakingStatus(){
   }
  }catch(e){console.error(e);setNetStatus("⚠ 配對狀態查詢失敗："+(e.message||"請稍後重試。"));}
 }
+const TITLE_ID_NAMES={champ:"🏆 32強冠王",streak9:"🔥 戰無不勝",runner:"🚀 星際亞軍",third:"🌟 星際季軍",fourth:"🛡️ 星際殿軍",lose9:"🎲 十賭九輸"};
+function zhTitle(t){ // 稱號一律轉成中文；看不懂的純英文代碼就不顯示
+ t=String(t==null?"":t).replace(/[<>]/g,"").trim();
+ if(!t)return "";
+ if(TITLE_ID_NAMES[t])return TITLE_ID_NAMES[t];
+ if(/^[A-Za-z0-9_-]+$/.test(t))return "";
+ return Array.from(t).slice(0,16).join("");
+}
 function localOnlineProfile(){
- return {name:profile.name||"玩家",title:profile.activeTitle||profile.title||"見習棋手",avatar:profile.avatar||"🚀",frame:profile.frame||"gold",background:profile.background||"space",floor:profile.floor||"default",floorMessage:profile.floorMessage||"",petLeft:profile.petLeft||"",petRight:profile.petRight||"",accessoryLeft:profile.accessoryLeft||"",accessoryRight:profile.accessoryRight||""};
+ const lv=getPlayerLevel(),rank=getPlayerRank(lv),badge=activeTitleName();
+ return {name:profile.name||"玩家",lv,rank,badge,title:badge||zhTitle(profile.title)||"見習棋手",avatar:profile.avatar||"🚀",frame:profile.frame||"gold",background:profile.background||"space",floor:profile.floor||"default",floorMessage:profile.floorMessage||"",petLeft:profile.petLeft||"",petRight:profile.petRight||"",accessoryLeft:profile.accessoryLeft||"",accessoryRight:profile.accessoryRight||""};
 }
 function showOpponentOffline(show){
  sbOfflineShown=!!show;const el=Q("#opponentOfflineNotice");if(el)el.classList.toggle("show",!!show);
@@ -2049,7 +2058,9 @@ function applyOpponentProfile(row){
  const mineBlack=String(sbPlayerBlack)===String(sbUser.id);
  const op=mineBlack?row.player_white_profile:row.player_black_profile;
  if(!op||typeof op!=="object")return;
- setOpponentCard(op.name||"線上玩家",op.title||"隨機配對對手",op.avatar||"🌐", "🌐 真人玩家", "", op);
+ const opRank=op.lv?`Lv.${parseInt(op.lv)||1} ${zhTitle(op.rank)}`.trim():"";
+ const opTitle=[opRank,zhTitle(op.badge)||zhTitle(op.title)].filter((v,i,a)=>v&&a.indexOf(v)===i).join("・")||"隨機配對對手";
+ setOpponentCard(op.name||"線上玩家",opTitle,op.avatar||"🌐", "🌐 真人玩家", "", op);
 }
 async function pingOnlineMatch(){
  if(!sbClient||!sbRoomId||sbMatchStatus!=="playing"||!sbUser)return;
@@ -2073,10 +2084,21 @@ function checkOpponentPresence(row){
  showOpponentOffline(stale && row.status==="playing");
 }
 function boardFromDatabase(raw){
+ if(typeof raw==="string"){try{raw=JSON.parse(raw);}catch(e){raw=[];}}
  const rows=Array.isArray(raw)?raw:[];
+ const me=sbUser?String(sbUser.id):"",blackId=String(sbPlayerBlack),whiteId=String(sbPlayerWhite);
+ const mineBlack=blackId===me,oppId=mineBlack?whiteId:blackId;
+ // 資料庫可能存「玩家ID」或「1/2、black/white」，兩種都支援；永遠以「自己=PLAYER、對手=AI」轉換
+ const BLACK=new Set(["1","b","black","x","黑"]),WHITE=new Set(["2","w","white","o","白"]);
  return Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>{
-  const v=rows[r]&&rows[r][c];if(v==null||v===0||v==="")return 0;
-  return String(v)===String(sbPlayerBlack)?PLAYER:AI;
+  const v=rows[r]&&rows[r][c];if(v==null||v===0||v===""||v==="0")return 0;
+  const s=String(v);
+  if(s===me)return PLAYER;
+  if(s===oppId)return AI;
+  const k=s.toLowerCase();
+  if(BLACK.has(k))return mineBlack?PLAYER:AI;
+  if(WHITE.has(k))return mineBlack?AI:PLAYER;
+  return AI;
  }));
 }
 function applyDatabaseMatch(row){
