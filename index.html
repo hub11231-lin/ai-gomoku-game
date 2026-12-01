@@ -273,7 +273,7 @@ main{align-items:start}
 @keyframes resultDrop{from{opacity:0;transform:translateY(-14px) scale(.85)}to{opacity:1;transform:none}}
 .battleArena #board{width:min(100%,760px,calc(100vh - 170px))}
 .fighterCard{padding-top:38px}
-.offlineNotice{display:none;margin:6px auto 10px;max-width:680px;padding:9px 13px;border:1px solid #f0b44c;border-radius:12px;background:#4a2d0dcc;color:#ffe0a3;font-weight:800;text-align:center}.offlineNotice.show{display:block}.turnTimer{display:none;position:absolute;top:8px;left:8px;z-index:6;min-width:58px;padding:3px 9px;border-radius:999px;border:1px solid #7fb6ff;background:#0b1733ee;color:#bfe3ff;font-size:15px;font-weight:900;text-align:center;box-shadow:0 2px 8px #0008}
+.offlineNotice{display:none;margin:6px auto 10px;max-width:680px;padding:9px 13px;border:1px solid #f0b44c;border-radius:12px;background:#4a2d0dcc;color:#ffe0a3;font-weight:800;text-align:center}.offlineNotice.show{display:block}.turnTimer{display:none;position:relative;top:auto;left:auto;z-index:6;min-width:76px;width:max-content;margin:0 auto 4px;padding:5px 12px;border-radius:999px;border:2px solid #7fb6ff;background:#0b1733;color:#bfe3ff;font-size:18px;font-weight:1000;line-height:1.25;text-align:center;box-shadow:0 2px 10px #000a;flex:0 0 auto}
 .turnTimer.show{display:block}
 .turnTimer.warn{color:#ffd36a;border-color:#ffd36a}
 .turnTimer.danger{color:#fff;background:#b3263e;border-color:#ff9aae;animation:timerPulse .45s ease-in-out infinite alternate}
@@ -1225,8 +1225,9 @@ function draw(){
   let x=margin+c*step,y=margin+r*step;let flashing=flashCell&&flashCell[0]===r&&flashCell[1]===c;
   ctx.save();if(flashing&&!flashVisible)ctx.globalAlpha=.16;
   let g=ctx.createRadialGradient(x-5,y-6,2,x,y,15);
-  if(board[r][c]===first){g.addColorStop(0,"#666");g.addColorStop(1,"#080808")}else{g.addColorStop(0,"#fff");g.addColorStop(1,"#c8c8c8")}
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.fill();ctx.strokeStyle=board[r][c]===first?"#000":"#999";ctx.stroke();ctx.restore();
+  const stoneIsBlack=mode==="online"?(board[r][c]===PLAYER?sbLocalIsBlack:!sbLocalIsBlack):(board[r][c]===first);
+  if(stoneIsBlack){g.addColorStop(0,"#777");g.addColorStop(1,"#080808")}else{g.addColorStop(0,"#fff");g.addColorStop(1,"#c8c8c8")}
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.fill();ctx.strokeStyle=stoneIsBlack?"#000":"#999";ctx.stroke();ctx.restore();
  }
  if(autoMark&&board[autoMark[0]][autoMark[1]]){const ax=40+autoMark[1]*40,ay=40+autoMark[0]*40;ctx.save();ctx.strokeStyle="#ff1f1f";ctx.lineWidth=3.5;ctx.shadowColor="#ff5a5a";ctx.shadowBlur=8;ctx.beginPath();ctx.arc(ax,ay,19,0,Math.PI*2);ctx.stroke();ctx.restore();}
  if(last){ctx.strokeStyle="#d22";ctx.lineWidth=2;ctx.strokeRect(40+last[1]*40-5,40+last[0]*40-5,10,10);}
@@ -1985,7 +1986,7 @@ setView("menu");
 const SB_URL="https://qxqruclzxyvfwtmztthr.supabase.co";
 const SB_PUBLISHABLE_KEY="sb_publishable_cP13G7P_tXDUFkt19F4sRQ_tdwwFHPw";
 let sbClient=null, sbUser=null, sbRoomId=null, sbPlayerBlack=null, sbPlayerWhite=null;
-let sbPollTimer=null, sbQueueTimer=null, sbHeartbeatTimer=null, sbBusyMove=false, sbMatchStatus="idle", sbOfflineShown=false;
+let sbPollTimer=null, sbQueueTimer=null, sbHeartbeatTimer=null, sbBusyMove=false, sbMatchStatus="idle", sbOfflineShown=false, sbLocalIsBlack=false;
 function setNetStatus(t){const e=Q("#netStatus");if(e)e.textContent=t;}
 function setMatchButtons(waiting){const a=Q("#randomMatchBtn"),b=Q("#cancelMatchBtn");if(a){a.disabled=!!waiting;a.textContent=waiting?"⏳ 正在尋找對手…":"🔎 開始隨機配對";}if(b)b.disabled=!waiting;}
 function stopSupabasePolling(){if(sbPollTimer){clearInterval(sbPollTimer);sbPollTimer=null;}if(sbQueueTimer){clearInterval(sbQueueTimer);sbQueueTimer=null;}if(sbHeartbeatTimer){clearInterval(sbHeartbeatTimer);sbHeartbeatTimer=null;}}
@@ -1999,7 +2000,7 @@ async function ensureSupabase(){
  return sbUser;
 }
 function resetLobby(){
- stopSupabasePolling();showOpponentOffline(false);sbRoomId=null;sbPlayerBlack=null;sbPlayerWhite=null;sbMatchStatus="idle";sbBusyMove=false;
+ stopSupabasePolling();showOpponentOffline(false);sbRoomId=null;sbPlayerBlack=null;sbPlayerWhite=null;sbLocalIsBlack=false;sbMatchStatus="idle";sbBusyMove=false;
  setMatchButtons(false);setNetStatus("準備就緒。按「開始隨機配對」尋找線上玩家。");
 }
 async function cancelMatchmaking(silent=false){
@@ -2076,7 +2077,7 @@ function boardFromDatabase(raw){
  const rows=Array.isArray(raw)?raw:[];
  return Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>{
   const v=rows[r]&&rows[r][c];if(v==null||v===0||v==="")return 0;
-  return String(v)===String(sbPlayerBlack)?PLAYER:AI;
+  return String(v)===String(sbUser&&sbUser.id)?PLAYER:AI;
  }));
 }
 function applyDatabaseMatch(row){
@@ -2101,6 +2102,7 @@ function applyDatabaseMatch(row){
 async function enterSupabaseMatch(st){
  stopSupabasePolling();sbRoomId=st.room_id;sbPlayerBlack=st.player_black;sbPlayerWhite=st.player_white;
  const mineBlack=String(sbPlayerBlack)===String(sbUser.id);
+ sbLocalIsBlack=mineBlack;
  mode="online";entryMode="online";onlineConn=true;onlineStarted=true;level=5;
  setView("online");
  setOpponentCard("線上玩家","隨機配對對手","🌐","🌐 真人玩家","",null);
