@@ -389,6 +389,19 @@ main{align-items:start}
 /* v33：手機版排版修正 */
 .checkHint.hidden{display:none!important}
 @media(max-width:760px){
+ /* 手機版：倒數置中於玩家頭像上方；電腦版位置不變 */
+ .fighterCard .turnTimer{
+  position:relative!important;top:auto!important;left:auto!important;transform:none!important;
+  align-self:center;margin:0 auto!important;min-width:68px;width:max-content;
+  padding:3px 10px;font-size:16px;z-index:12;order:0;
+ }
+ .fighterCard .fighterSideLabel{order:-1}
+ .fighterCard .avatarFrame{order:1}
+ .fighterCard .fighterName{order:2}
+ .fighterCard .fighterTitle{order:3}
+ .fighterCard .fighterStats{order:4}
+}
+@media(max-width:760px){
  .controls{grid-template-columns:minmax(0,1fr)}
  .controls>*{min-width:0;max-width:100%}
  .profileBox *{min-width:0;max-width:100%}
@@ -694,8 +707,8 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 <div id="opponentOfflineNotice" class="offlineNotice" role="status" aria-live="polite">⚠ 對手可能已離線（超過 15 秒未回應）。本局不判負，等待對方重新連線。</div>
 <div class="battleArena">
   <article class="fighterCard playerFighter" id="playerFighter">
-    <div class="turnTimer" id="playerTimer" role="timer" aria-label="剩餘下棋時間"></div>
     <div class="fighterSideLabel">🧑‍🚀 玩家・黑棋</div>
+    <div class="turnTimer" id="playerTimer" role="timer" aria-label="剩餘下棋時間"></div>
     <div class="avatarFrame frame-gold" id="playerAvatarFrame"><div class="fighterAvatar" id="playerAvatar">🚀</div><span class="avatarAccessory left" id="playerAccessoryLeft" aria-hidden="true"></span><span class="avatarAccessory right" id="playerAccessoryRight" aria-hidden="true"></span><span class="avatarPet left" id="playerPetLeft" aria-hidden="true"></span><span class="avatarPet right" id="playerPetRight" aria-hidden="true"></span></div>
     <div class="fighterName" id="fighterPlayerName">玩家</div>
     <div class="fighterTitle" id="fighterPlayerTitle">見習棋手</div>
@@ -1206,7 +1219,7 @@ function awardTournamentTitle(rank){
 const canvas=document.querySelector("#board"),ctx=canvas.getContext("2d"),statusEl=document.querySelector("#status");
 function updateSideLabels(){
  // 線上模式以配對資料庫的 player_black 身分為準；單機模式才依先手判斷。
- const playerBlack=mode==="online"?!!sbLocalIsBlack:first===PLAYER;
+ const playerBlack=mode==="online"?(sbUser&&sbPlayerBlack?String(sbPlayerBlack)===String(sbUser.id):!!sbLocalIsBlack):first===PLAYER;
  const playerLabel=document.querySelector("#playerFighter .fighterSideLabel");
  const opponentLabel=document.querySelector("#opponentFighter .fighterSideLabel");
  if(playerLabel)playerLabel.textContent=playerBlack?"🧑‍🚀 你・黑棋":"🧑‍🚀 你・白棋";
@@ -1230,7 +1243,8 @@ function draw(){
   let x=margin+c*step,y=margin+r*step;let flashing=flashCell&&flashCell[0]===r&&flashCell[1]===c;
   ctx.save();if(flashing&&!flashVisible)ctx.globalAlpha=.16;
   let g=ctx.createRadialGradient(x-5,y-6,2,x,y,15);
-  const stoneIsBlack=mode==="online"?(board[r][c]===PLAYER?sbLocalIsBlack:!sbLocalIsBlack):(board[r][c]===first);
+  const localIsBlack=mode==="online"&&sbUser&&sbPlayerBlack?String(sbPlayerBlack)===String(sbUser.id):sbLocalIsBlack;
+  const stoneIsBlack=mode==="online"?(board[r][c]===PLAYER?localIsBlack:!localIsBlack):(board[r][c]===first);
   if(stoneIsBlack){g.addColorStop(0,"#777");g.addColorStop(1,"#080808")}else{g.addColorStop(0,"#fff");g.addColorStop(1,"#c8c8c8")}
   ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.fill();ctx.strokeStyle=stoneIsBlack?"#000":"#999";ctx.stroke();ctx.restore();
  }
@@ -2081,22 +2095,38 @@ function checkOpponentPresence(row){
  showOpponentOffline(stale && row.status==="playing");
 }
 function boardFromDatabase(raw){
- const rows=Array.isArray(raw)?raw:[];
+ // 相容 Supabase JSONB 棋盤常見格式：二維陣列、{board:[...] }、UUID、黑白文字、數字及棋子物件。
+ let rows=raw;
+ if(rows&& !Array.isArray(rows) && typeof rows==="object"){
+  rows=rows.board||rows.cells||rows.grid||rows.value||[];
+ }
+ if(typeof rows==="string"){
+  try{rows=JSON.parse(rows)}catch(_){rows=[];}
+ }
  const myId=String(sbUser&&sbUser.id||"");
  const blackId=String(sbPlayerBlack||"");
  const whiteId=String(sbPlayerWhite||"");
- return Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>{
-  const v=rows[r]&&rows[r][c];if(v==null||v===0||v==="")return 0;
-  const value=String(v).toLowerCase();
-  // 支援資料庫儲存玩家 UUID、黑白文字或 1/2 數值等格式。
-  if(value===myId)return PLAYER;
-  if(value===blackId)return sbLocalIsBlack?PLAYER:AI;
-  if(value===whiteId)return sbLocalIsBlack?AI:PLAYER;
-  if(["black","b","1"].includes(value))return sbLocalIsBlack?PLAYER:AI;
-  if(["white","w","2"].includes(value))return sbLocalIsBlack?AI:PLAYER;
-  // 舊資料若為對手 UUID，仍以對手棋處理。
+ const localIsBlack=(myId&&blackId)?(myId===blackId):!!sbLocalIsBlack;
+ function decodeCell(cell){
+  if(cell==null||cell===0||cell===""||cell===false)return 0;
+  if(typeof cell==="object"){
+   cell=cell.player_id||cell.user_id||cell.player||cell.color||cell.side||cell.value||cell.stone||cell.mark;
+   if(cell==null)return 0;
+  }
+  const value=String(cell).trim().toLowerCase();
+  if(!value||["0","null","empty","none"].includes(value))return 0;
+  if(myId&&value===myId)return PLAYER;
+  if(blackId&&value===blackId)return localIsBlack?PLAYER:AI;
+  if(whiteId&&value===whiteId)return localIsBlack?AI:PLAYER;
+  if(["black","b","1","x","黑","黑棋","black_stone","blackstone"].includes(value))return localIsBlack?PLAYER:AI;
+  if(["white","w","2","o","白","白棋","white_stone","whitestone"].includes(value))return localIsBlack?AI:PLAYER;
+  if(["player","me","self"].includes(value))return PLAYER;
+  if(["opponent","enemy","other"].includes(value))return AI;
+  // 無法辨識的值先保留為對手棋，並在 console 留下線索供診斷。
+  console.warn("Unrecognized online board cell value:",cell);
   return AI;
- }));
+ }
+ return Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>decodeCell(rows&&rows[r]&&rows[r][c])));
 }
 function applyDatabaseMatch(row){
  if(!row)return;
