@@ -2086,7 +2086,7 @@ async function startRandomMatchmaking(){
   const {error}=await sbClient.rpc("join_matchmaking");
   if(error)throw error;
   sbMatchStatus="waiting";setMatchButtons(true);
-  setNetStatus("🔎 已加入配對佇列，正在尋找另一位玩家…（12 秒內配不到真人，會隨機遇到隱藏角色）");
+  setNetStatus("🔎 已配對佇列，正尋找另一位玩家…（12秒內配不到真人，會隨機遇隱藏角色）");
   if(sbWaitTimer)clearTimeout(sbWaitTimer);
   sbWaitTimer=setTimeout(matchmakingTimeout,12000);
   if(sbQueueTimer)clearInterval(sbQueueTimer);
