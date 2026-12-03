@@ -695,7 +695,7 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 <section id="tournamentView" class="hidden"><div class="panel"><h2 id="tourHeading">🏆 32 強淘汰賽賽程</h2><div class="status" id="tourStatus">賽程準備中…</div><div id="bracket" class="bracket"></div><div class="row"><button id="tourAction">開始本輪比賽</button><button id="tourBack" class="secondary">返回主選單</button></div></div></section>
 <section id="onlineView" class="hidden"><div class="panel">
 <h2>🌐 連線對戰</h2>
-<p class="onlineLead">每局輪流先手；連線對戰不計金幣與經驗值。</p>
+<p class="onlineLead">不需要伺服器：雙方交換「房間碼」和「回應碼」就能直接連線（P2P）。房主執黑先手，之後每局輪流先手；連線對戰不計金幣與經驗值。</p>
 <div class="onlineCard" id="supabaseMatchCard" style="max-width:680px;margin:12px auto;background:linear-gradient(145deg,#172d58,#101b3b);border:1px solid #68a9ee">
  <h3 style="text-align:center">🎯 全球隨機配對</h3>
  <p class="hintsm" style="text-align:center">登入後自動尋找另一位線上玩家，配對成功就直接開始 15×15 五子棋。</p>
@@ -1221,7 +1221,7 @@ function pickTimeoutMove(){
 function onMoveTimeout(){
  if(over||busy||turn!==PLAYER)return;
  const mv=pickTimeoutMove();if(!mv)return;
- if(mode==="online"){playGameSound("timeout");submitOnlineMove(mv[0],mv[1],true);return;}
+ if(mode==="online"&&sbRoomId){playGameSound("timeout");submitOnlineMove(mv[0],mv[1],true);return;}
  playGameSound("timeout");
  const placed=place(mv[0],mv[1],PLAYER);
  if(placed){autoMark=[mv[0],mv[1]];draw();}
@@ -2086,7 +2086,7 @@ async function startRandomMatchmaking(){
   const {error}=await sbClient.rpc("join_matchmaking");
   if(error)throw error;
   sbMatchStatus="waiting";setMatchButtons(true);
-  setNetStatus("🔎 已配對佇列，尋找玩家中…（12秒內配不到真人，會隨機遇隱藏角色）");
+  setNetStatus("🔎 已加入配對佇列，正在尋找另一位玩家…（12 秒內配不到真人，會隨機遇到隱藏角色）");
   if(sbWaitTimer)clearTimeout(sbWaitTimer);
   sbWaitTimer=setTimeout(matchmakingTimeout,12000);
   if(sbQueueTimer)clearInterval(sbQueueTimer);
@@ -2219,23 +2219,27 @@ function boardFromDatabase(raw){
   return AI;
  }));
 }
+function findFiveOwner(){for(let r=0;r<N;r++)for(let c=0;c<N;c++){const p=board[r][c];if(p&&won(r,c,p))return p;}return 0;}
 function applyDatabaseMatch(row){
  if(!row)return;
+ const prevBoard=board.map(r=>r.slice());
  if(row.board)board=boardFromDatabase(row.board);
  applyOpponentProfile(row);checkOpponentPresence(row);
- history=[];last=null;
+ history=[];
  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(board[r][c])history.push({r,c,p:board[r][c]});
+ {const fresh=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(board[r][c]&&!prevBoard[r][c])fresh.push([r,c,board[r][c]]);
+  if(fresh.length){const opp=fresh.find(x=>x[2]===AI),pick=opp||fresh[fresh.length-1];last=[pick[0],pick[1]];if(opp)startFlash(opp[0],opp[1]);}}
  if(row.current_turn)turn=String(row.current_turn)===String(sbUser.id)?PLAYER:AI;
  const finished=row.status==="finished"||!!row.winner;
  over=finished;busy=false;draw();
  if(finished){stopMoveTimer();hideCheckHint();
-  const wonByMe=String(row.winner||"")===String(sbUser.id);
-  showResultBanner(wonByMe?"🏆 你贏了 Win！":"😢 你輸了 Lose！",wonByMe?"win":"lose");
-  statusEl.textContent=wonByMe?"🏆 恭喜獲勝！對局已結束。":"😢 本局落敗，對局已結束。";
+  const fiveOwner=findFiveOwner(),boardFull=history.length>=N*N;const outcome=fiveOwner?(fiveOwner===PLAYER?"win":"lose"):row.winner?(String(row.winner)===String(sbUser.id)?"win":"lose"):boardFull?"draw":"lose";const wonByMe=outcome==="win";
+  showResultBanner(outcome==="draw"?"🤝 平手！":wonByMe?"🏆 你贏了！":"😢 你輸了！",outcome);
+  statusEl.textContent=outcome==="draw"?"🤝 平手！對局已結束。":wonByMe?"🏆 恭喜獲勝！對局已結束。":"😢 本局落敗，對局已結束。";
   Q("#start").textContent="🔁 再來一局（重新配對）";
  }else{
   statusEl.textContent=turn===PLAYER?"🌐 輪到你了，請落子（9 秒內）。":"🌐 等待對手落子…";
-  if(turn===PLAYER){if(!moveTimer)startMoveTimer();}else stopMoveTimer();
+  if(turn===PLAYER){if(!moveTimer)startMoveTimer();updateCheckHint();}else{stopMoveTimer();hideCheckHint();}
   if(sbForfeitDue)forfeitOfflineOpponent();
  }
 }
@@ -2245,7 +2249,7 @@ async function enterSupabaseMatch(st){
  mode="online";entryMode="online";onlineConn=true;onlineStarted=true;level=5;
  setView("online");
  setOpponentCard("線上玩家","隨機配對對手","🌐","🌐 真人玩家","",null);
- sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
+ autoMark=null;hideCheckHint();sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
  Q("#extra").textContent="🌐 全球隨機配對：輪到你時點擊棋盤落子，棋步會即時同步。線上對戰不計金幣與經驗值。";
  first=mineBlack?PLAYER:AI;turn=first;over=false;busy=false;gameRewardPaid=false;
  board=boardFromDatabase(st.board);applyOpponentProfile(st);checkOpponentPresence(st);history=[];last=null;
@@ -2253,7 +2257,7 @@ async function enterSupabaseMatch(st){
  turn=String(st.current_turn)===String(sbUser.id)?PLAYER:AI;
  draw();updateSideLabels();
  statusEl.textContent=turn===PLAYER?"🎉 配對成功！你執黑棋，輪到你先下。":"🎉 配對成功！你執白棋，等待黑棋先下。";
- if(turn===PLAYER)startMoveTimer();
+ if(turn===PLAYER){startMoveTimer();updateCheckHint();}
  setNetStatus("✅ 已成功配對！正在進入線上對戰…");
  startOnlineHeartbeat();
  startSupabaseMatchPolling();
@@ -2288,9 +2292,10 @@ async function submitOnlineMove(r,c,automatic=false){
   if(result&&result.status&&result.status!=="success")throw new Error("伺服器未接受這一步："+result.status);
   if(result&&result.board){
    applyDatabaseMatch({board:result.board,current_turn:result.next_turn,status:result.game_over?"finished":"playing",winner:result.winner});
-   if(automatic)statusEl.textContent="⏰ 9 秒時間到，系統已自動亂數落子。";
+   if(automatic)statusEl.textContent="⏰ 9 秒時間到，系統已自動亂數落子（紅圈標記）。";
    if(result.game_over){sbMatchStatus="finished";stopSupabasePolling();onlineConn=false;}
   }else{await refreshSupabaseMatch();}
+  if(board[r][c]===PLAYER){autoMark=automatic?[r,c]:null;draw();}
  }catch(e){console.error(e);setNetStatus("❌ 落子失敗："+(e.message||"請確認輪到你且該位置仍是空格。"));await refreshSupabaseMatch();if(!over&&turn===PLAYER)startMoveTimer();}
  finally{sbBusyMove=false;}
 }
