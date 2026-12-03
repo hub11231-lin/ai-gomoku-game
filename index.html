@@ -2086,7 +2086,7 @@ async function startRandomMatchmaking(){
   const {error}=await sbClient.rpc("join_matchmaking");
   if(error)throw error;
   sbMatchStatus="waiting";setMatchButtons(true);
-  setNetStatus("🔎 已配對佇列，正尋找另一位玩家…（12秒內配不到真人，會隨機遇隱藏角色）");
+  setNetStatus("🔎 已配對佇列，尋找玩家中…（12秒內配不到真人，會隨機遇隱藏角色）");
   if(sbWaitTimer)clearTimeout(sbWaitTimer);
   sbWaitTimer=setTimeout(matchmakingTimeout,12000);
   if(sbQueueTimer)clearInterval(sbQueueTimer);
@@ -2230,7 +2230,7 @@ function applyDatabaseMatch(row){
  over=finished;busy=false;draw();
  if(finished){stopMoveTimer();hideCheckHint();
   const wonByMe=String(row.winner||"")===String(sbUser.id);
-  showResultBanner(wonByMe?"🏆 你贏了！":"😢 你輸了！",wonByMe?"win":"lose");
+  showResultBanner(wonByMe?"🏆 你贏了 Win！":"😢 你輸了 Lose！",wonByMe?"win":"lose");
   statusEl.textContent=wonByMe?"🏆 恭喜獲勝！對局已結束。":"😢 本局落敗，對局已結束。";
   Q("#start").textContent="🔁 再來一局（重新配對）";
  }else{
