@@ -1168,7 +1168,9 @@ const SOUND_PRESETS={
  buy:{notes:[988,1319],type:"triangle",gap:.08,dur:.14,vol:.10},
  equip:{notes:[660,880],type:"sine",gap:.07,dur:.12,vol:.09},
  error:{notes:[220,175],type:"square",gap:.12,dur:.12,vol:.06},
- coin:{notes:[1319,1760],type:"triangle",gap:.07,dur:.12,vol:.09}
+ coin:{notes:[1319,1760],type:"triangle",gap:.07,dur:.12,vol:.09},
+ open:{notes:[196,262,330,392,523,659],type:"triangle",gap:.09,dur:.24,vol:.11}, // 開局：由低到高的上行開場音
+ check:{notes:[988,740,988,740,988],type:"sawtooth",gap:.11,dur:.1,vol:.075} // 被將軍：急促警報音
 };
 function playGameSound(kind){
  try{
@@ -1180,6 +1182,7 @@ function playGameSound(kind){
  }catch(e){}
 }
 const MOVE_TIME=9;
+let checkSoundAt=-1; // 同一手只響一次「被將軍」音效
 let moveTimer=null,moveDeadline=0,moveLastTick=0,moveLastShown=-1;
 function stopMoveTimer(){
  clearInterval(moveTimer);moveTimer=null;
@@ -1262,7 +1265,7 @@ function updateSideLabels(){
  document.querySelector("#playerFighter .fighterSideLabel").textContent=playerBlack?"🧑‍🚀 玩家・黑棋":"🧑‍🚀 玩家・白棋";
  document.querySelector("#opponentFighter .fighterSideLabel").textContent=playerBlack?"🤖 對手・白棋":"🤖 對手・黑棋";
 }
-function fresh(forced){hideCheckHint();clearTimeout(resultTimer);resultTimer=null;lockResultButtons(false);hideResultBanner();autoMark=null;board=Array.from({length:N},()=>Array(N).fill(0));history=[];last=null;first=(forced===PLAYER||forced===AI)?forced:(Math.random()<0.5?PLAYER:AI);turn=first;over=false;busy=false;gameRewardPaid=false;updateSideLabels();draw();if(mode==="online"){statusEl.textContent=turn===PLAYER?"🌐 你是先手，請落子（9 秒內）。":"🌐 對手先手，等待對手落子…";if(turn===PLAYER)startMoveTimer();return;}statusEl.textContent=turn===PLAYER?"🎲 隨機先手：你先下，請落子。":"🎲 隨機先手：電腦先下，正在思考…";if(turn===AI)setTimeout(aiMove,250);else startMoveTimer();}
+function fresh(forced){checkSoundAt=-1;playGameSound("open");hideCheckHint();clearTimeout(resultTimer);resultTimer=null;lockResultButtons(false);hideResultBanner();autoMark=null;board=Array.from({length:N},()=>Array(N).fill(0));history=[];last=null;first=(forced===PLAYER||forced===AI)?forced:(Math.random()<0.5?PLAYER:AI);turn=first;over=false;busy=false;gameRewardPaid=false;updateSideLabels();draw();if(mode==="online"){statusEl.textContent=turn===PLAYER?"🌐 你是先手，請落子（9 秒內）。":"🌐 對手先手，等待對手落子…";if(turn===PLAYER)startMoveTimer();return;}statusEl.textContent=turn===PLAYER?"🎲 隨機先手：你先下，請落子。":"🎲 隨機先手：電腦先下，正在思考…";if(turn===AI)setTimeout(aiMove,250);else startMoveTimer();}
 let flashCell=null,flashVisible=true,flashTimer=null;
 function startFlash(r,c){
  if(flashTimer)clearTimeout(flashTimer);
@@ -1318,10 +1321,12 @@ function placeCheckHint(){
 window.addEventListener("resize",()=>{const e=document.querySelector("#checkHint");if(e&&!e.classList.contains("hidden"))placeCheckHint();});
 function updateCheckHint(){
  const e=document.querySelector("#checkHint");if(!e)return;
- if(!profile.owned.includes("special_checkhint")||over||turn!==PLAYER){hideCheckHint();return;}
+ if(over||turn!==PLAYER){hideCheckHint();return;}
  if(winning(PLAYER).length){hideCheckHint();return;}
  // 被將軍：只在對手下一手就能連成五子時顯示
  if(!winning(AI).length){hideCheckHint();return;}
+ if(checkSoundAt!==history.length){checkSoundAt=history.length;playGameSound("check");}
+ if(!profile.owned.includes("special_checkhint")){hideCheckHint();return;}
  e.textContent="⚠ 對手快連五子!請快阻擋!!";
  e.className="checkHint";
  placeCheckHint();
@@ -1612,7 +1617,7 @@ document.querySelector("#petRightChoice").addEventListener("change",e=>{profile.
 document.querySelector("#floorChoice").addEventListener("change",e=>{profile.floor=e.target.value;saveProfile();updateProfileUI();});
 document.querySelector("#floorMessageInput").addEventListener("input",e=>{profile.floorMessage=Array.from(e.target.value).slice(0,10).join("");if(e.target.value!==profile.floorMessage)e.target.value=profile.floorMessage;saveProfile();updateProfileUI();}); document.querySelector("#backgroundChoice").addEventListener("change",e=>{profile.background=e.target.value;saveProfile();updateProfileUI();});
 document.querySelector("#level").addEventListener("input",e=>{document.querySelector("#levelText").textContent=e.target.value+" - "+levelNames[+e.target.value]});
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(!b||b.disabled)return;if(b.matches("#start,#tourAction"))playGameSound("start");else if(!b.matches(".shopItem button"))playGameSound("click");},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(!b||b.disabled)return;if(!b.matches(".shopItem button"))playGameSound("click");},true);
 document.querySelector("#start").onclick=start;
 document.querySelector("#tourAction").onclick=beginTournamentMatch;
 document.querySelector("#tourBack").onclick=()=>goMenu();
@@ -2249,7 +2254,7 @@ async function enterSupabaseMatch(st){
  mode="online";entryMode="online";onlineConn=true;onlineStarted=true;level=5;
  setView("online");
  setOpponentCard("線上玩家","隨機配對對手","🌐","🌐 真人玩家","",null);
- autoMark=null;hideCheckHint();sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
+ checkSoundAt=-1;playGameSound("open");autoMark=null;hideCheckHint();sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
  Q("#extra").textContent="🌐 全球隨機配對：輪到你時點擊棋盤落子，棋步會即時同步。線上對戰不計金幣與經驗值。";
  first=mineBlack?PLAYER:AI;turn=first;over=false;busy=false;gameRewardPaid=false;
  board=boardFromDatabase(st.board);applyOpponentProfile(st);checkOpponentPresence(st);history=[];last=null;
