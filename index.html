@@ -1170,7 +1170,8 @@ const SOUND_PRESETS={
  error:{notes:[220,175],type:"square",gap:.12,dur:.12,vol:.06},
  coin:{notes:[1319,1760],type:"triangle",gap:.07,dur:.12,vol:.09},
  open:{notes:[196,262,330,392,523,659],type:"triangle",gap:.09,dur:.24,vol:.11}, // 開局：由低到高的上行開場音
- check:{notes:[988,740,988,740,988],type:"sawtooth",gap:.11,dur:.1,vol:.075} // 被將軍：急促警報音
+ check:{notes:[988,740,988,740,988],type:"sawtooth",gap:.11,dur:.1,vol:.075}, // 被將軍：急促警報音
+ myturn:{notes:[659,880,1175],type:"sine",gap:.08,dur:.18,vol:.10} // 輪到自己：清脆上行提示音
 };
 function playGameSound(kind){
  try{
@@ -1182,6 +1183,16 @@ function playGameSound(kind){
  }catch(e){}
 }
 const MOVE_TIME=9;
+let myTurnNotified=null; // 同一手只響一次「輪到你」
+function notifyMyTurn(delay){
+ const key=history.length+"|"+(typeof sbRoomId!=="undefined"&&sbRoomId||"")+"|"+mode;
+ if(myTurnNotified===key)return;
+ myTurnNotified=key;
+ if(delay){setTimeout(()=>{if(!over&&turn===PLAYER&&myTurnNotified===key)playGameSound("myturn");},delay);return;}
+ playGameSound("myturn");
+}
+let aiThinkToken=0; // 重新開局／離開棋盤時，作廢尚未完成的電腦思考
+function hiddenThinkMs(){return 3000+Math.floor(Math.random()*2001);} // 隱藏角色：3~5 秒
 let checkSoundAt=-1; // 同一手只響一次「被將軍」音效
 let moveTimer=null,moveDeadline=0,moveLastTick=0,moveLastShown=-1;
 function stopMoveTimer(){
@@ -1265,7 +1276,7 @@ function updateSideLabels(){
  document.querySelector("#playerFighter .fighterSideLabel").textContent=playerBlack?"🧑‍🚀 玩家・黑棋":"🧑‍🚀 玩家・白棋";
  document.querySelector("#opponentFighter .fighterSideLabel").textContent=playerBlack?"🤖 對手・白棋":"🤖 對手・黑棋";
 }
-function fresh(forced){checkSoundAt=-1;playGameSound("open");hideCheckHint();clearTimeout(resultTimer);resultTimer=null;lockResultButtons(false);hideResultBanner();autoMark=null;board=Array.from({length:N},()=>Array(N).fill(0));history=[];last=null;first=(forced===PLAYER||forced===AI)?forced:(Math.random()<0.5?PLAYER:AI);turn=first;over=false;busy=false;gameRewardPaid=false;updateSideLabels();draw();if(mode==="online"){statusEl.textContent=turn===PLAYER?"🌐 你是先手，請落子（9 秒內）。":"🌐 對手先手，等待對手落子…";if(turn===PLAYER)startMoveTimer();return;}statusEl.textContent=turn===PLAYER?"🎲 隨機先手：你先下，請落子。":"🎲 隨機先手：電腦先下，正在思考…";if(turn===AI)setTimeout(aiMove,250);else startMoveTimer();}
+function fresh(forced){aiThinkToken++;myTurnNotified=null;checkSoundAt=-1;playGameSound("open");hideCheckHint();clearTimeout(resultTimer);resultTimer=null;lockResultButtons(false);hideResultBanner();autoMark=null;board=Array.from({length:N},()=>Array(N).fill(0));history=[];last=null;first=(forced===PLAYER||forced===AI)?forced:(Math.random()<0.5?PLAYER:AI);turn=first;over=false;busy=false;gameRewardPaid=false;updateSideLabels();draw();if(mode==="online"){statusEl.textContent=turn===PLAYER?"🌐 你是先手，請落子（9 秒內）。":"🌐 對手先手，等待對手落子…";if(turn===PLAYER){startMoveTimer();notifyMyTurn(900);}return;}statusEl.textContent=turn===PLAYER?"🎲 隨機先手：你先下，請落子。":"🎲 隨機先手：電腦先下，正在思考…";if(turn===AI)setTimeout(aiMove,250);else{startMoveTimer();notifyMyTurn(900);}}
 let flashCell=null,flashVisible=true,flashTimer=null;
 function startFlash(r,c){
  if(flashTimer)clearTimeout(flashTimer);
@@ -1332,7 +1343,23 @@ function updateCheckHint(){
  placeCheckHint();
 }
 function place(r,c,p){if(over||(busy&&p===PLAYER)||board[r][c])return false;board[r][c]=p;if(p===PLAYER)autoMark=null;stopMoveTimer();hideCheckHint();history.push({r,c,p});last=[r,c];draw();startFlash(r,c);playGameSound("move");if(won(r,c,p)){over=true;const playerWon=p===PLAYER;showResultBanner(playerWon?"🎉 你贏了！":"😢 你輸了！",playerWon?"win":"lose");playGameSound(playerWon?"win":"lose");statusEl.textContent=(playerWon?"🎉 你贏了！":"😢 你輸了！")+(mode==="tournament"?" 即將前往賽程畫面…":"");if(mode==="tournament"){lockResultButtons(true);clearTimeout(resultTimer);resultTimer=setTimeout(()=>{resultTimer=null;lockResultButtons(false);finishTournament(playerWon);},RESULT_DELAY);}else settleMatchReward(playerWon);return true;}if(history.length===N*N){over=true;showResultBanner("🤝 平手！","draw");playGameSound("draw");statusEl.textContent="🤝 平手！";if(mode==="practice"||mode==="ranked"||mode==="online")settleMatchReward(false,true);return true;}return true;}
-function aiMove(){if(over||turn!==AI)return;busy=true;statusEl.textContent="電腦思考中…";setTimeout(()=>{let [r,c]=chooseAI();place(r,c,AI);busy=false;if(!over){turn=PLAYER;statusEl.textContent="輪到你了，請落子。";startMoveTimer();updateCheckHint();}},30);}
+function aiMove(){
+ if(over||turn!==AI)return;
+ busy=true;
+ const token=++aiThinkToken,isHidden=(mode==="hidden"),startAt=Date.now(),waitMs=isHidden?hiddenThinkMs():0;
+ statusEl.textContent=isHidden?"🤔 對手思考中…":"電腦思考中…";
+ setTimeout(()=>{
+  if(token!==aiThinkToken||over||turn!==AI)return;
+  const mv=chooseAI();
+  const finish=()=>{
+   if(token!==aiThinkToken||over||turn!==AI)return;
+   place(mv[0],mv[1],AI);busy=false;
+   if(!over){turn=PLAYER;statusEl.textContent="輪到你了，請落子。";startMoveTimer();updateCheckHint();notifyMyTurn();}
+  };
+  const rest=waitMs-(Date.now()-startAt);
+  if(rest>0)setTimeout(finish,rest);else finish();
+ },30);
+}
 canvas.addEventListener("click",e=>{if(over||busy||turn!==PLAYER)return;let rect=canvas.getBoundingClientRect(),scale=canvas.width/rect.width,x=(e.clientX-rect.left)*scale,y=(e.clientY-rect.top)*scale,c=Math.round((x-40)/40),r=Math.round((y-40)/40);if(!inside(r,c)||Math.hypot(x-(40+c*40),y-(40+r*40))>19)return;if(mode==="online"){submitOnlineMove(r,c);return;}if(place(r,c,PLAYER)){if(!over){turn=AI;aiMove();}}});
 const roundLabels=["32強","16強","8強","4強","決賽"];
 function newTournament(){
@@ -1632,6 +1659,7 @@ const EXTRA_DEFAULT=Q("#extra").innerHTML;
 
 /* ---------- 視圖切換 ---------- */
 function setView(v){
+ aiThinkToken++;
  if(["menu","shop","profile","online-lobby"].includes(v)&&document.querySelector("#opponentAvatar"))setOpponentCard("宇宙 AI","星際挑戰者","🤖","AI Lv.5","");
  viewName=v;document.body.dataset.view=v;document.documentElement.classList.toggle("menuOpen",v==="menu");
  const gm=Q("#gameMain"),tv=Q("#tournamentView"),ov=Q("#onlineView");
@@ -2033,7 +2061,7 @@ function onNetMessage(m){
    if(mode!=="online"||over||turn!==AI)break;
    const r=m.r|0,c=m.c|0;if(!inside(r,c)||board[r][c])break;
    place(r,c,AI);
-   if(!over){turn=PLAYER;statusEl.textContent="輪到你了，請在 9 秒內落子。";startMoveTimer();updateCheckHint();}
+   if(!over){turn=PLAYER;statusEl.textContent="輪到你了，請在 9 秒內落子。";startMoveTimer();updateCheckHint();notifyMyTurn();}
    break;}
   case "rematch":{
    const n=parseInt(m.round)||0;if(mode!=="online"||n<=onlineRound)break;
@@ -2244,7 +2272,7 @@ function applyDatabaseMatch(row){
   Q("#start").textContent="🔁 再來一局（重新配對）";
  }else{
   statusEl.textContent=turn===PLAYER?"🌐 輪到你了，請落子（9 秒內）。":"🌐 等待對手落子…";
-  if(turn===PLAYER){if(!moveTimer)startMoveTimer();updateCheckHint();}else{stopMoveTimer();hideCheckHint();}
+  if(turn===PLAYER){if(!moveTimer)startMoveTimer();updateCheckHint();notifyMyTurn();}else{stopMoveTimer();hideCheckHint();}
   if(sbForfeitDue)forfeitOfflineOpponent();
  }
 }
@@ -2254,7 +2282,7 @@ async function enterSupabaseMatch(st){
  mode="online";entryMode="online";onlineConn=true;onlineStarted=true;level=5;
  setView("online");
  setOpponentCard("線上玩家","隨機配對對手","🌐","🌐 真人玩家","",null);
- checkSoundAt=-1;playGameSound("open");autoMark=null;hideCheckHint();sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
+ myTurnNotified=null;checkSoundAt=-1;playGameSound("open");autoMark=null;hideCheckHint();sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
  Q("#extra").textContent="🌐 全球隨機配對：輪到你時點擊棋盤落子，棋步會即時同步。線上對戰不計金幣與經驗值。";
  first=mineBlack?PLAYER:AI;turn=first;over=false;busy=false;gameRewardPaid=false;
  board=boardFromDatabase(st.board);applyOpponentProfile(st);checkOpponentPresence(st);history=[];last=null;
@@ -2262,7 +2290,7 @@ async function enterSupabaseMatch(st){
  turn=String(st.current_turn)===String(sbUser.id)?PLAYER:AI;
  draw();updateSideLabels();
  statusEl.textContent=turn===PLAYER?"🎉 配對成功！你執黑棋，輪到你先下。":"🎉 配對成功！你執白棋，等待黑棋先下。";
- if(turn===PLAYER){startMoveTimer();updateCheckHint();}
+ if(turn===PLAYER){startMoveTimer();updateCheckHint();notifyMyTurn(900);}
  setNetStatus("✅ 已成功配對！正在進入線上對戰…");
  startOnlineHeartbeat();
  startSupabaseMatchPolling();
