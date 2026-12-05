@@ -721,7 +721,7 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
   <button type="button" class="menuBtn" data-go="practice"><span class="menuIcon">🎯</span><span class="menuTxt"><b>練習模式 <span class="menuEnglish">(Practice Mode)</span></b><small>自選電腦等級 1～10</small></span></button>
   <button type="button" class="menuBtn gold" data-go="ranked" id="menuRanked"><span class="menuIcon">🏅</span><span class="menuTxt"><b>段位模式 <span class="menuEnglish">(Ranked Mode)</span></b><small id="menuRankedSub">Lv.10 之後唯一能升級的方式</small></span></button>
   <button type="button" class="menuBtn" data-go="tournament"><span class="menuIcon">🏆</span><span class="menuTxt"><b>32 強賽模式 <span class="menuEnglish">(32-Player Tournament)</span></b><small>淘汰賽爭奪名次獎金</small></span></button>
-  <button type="button" class="menuBtn green" data-go="online"><span class="menuIcon">🌐</span><span class="menuTxt"><b>連線對戰 <span class="menuEnglish">(Online Match)</span></b><small>建立房間，邀請朋友連線</small></span></button>
+  <button type="button" class="menuBtn green" data-go="online"><span class="menuIcon">🌐</span><span class="menuTxt"><b>連線對戰 <span class="menuEnglish">(Online Match)</span></b><small>隨機配對連線</small></span></button>
   <button type="button" class="menuBtn" data-go="shop"><span class="menuIcon">🛍️</span><span class="menuTxt"><b>商品選單 <span class="menuEnglish">(Shop)</span></b><small>頭像・寵物・特殊商品</small></span></button>
   <button type="button" class="menuBtn" data-go="profile"><span class="menuIcon">👤</span><span class="menuTxt"><b>個人頁面 <span class="menuEnglish">(Profile)</span></b><small>名字・等級・造型</small></span></button>
  </nav>
@@ -2179,7 +2179,7 @@ async function startRandomMatchmaking(){
   const {error}=await sbClient.rpc("join_matchmaking");
   if(error)throw error;
   sbMatchStatus="waiting";setMatchButtons(true);
-  setNetStatus("🔎 已加入配對佇列，正在尋找另一位玩家…（12 秒內配不到真人，會隨機遇到隱藏角色）");
+  setNetStatus("🔎 已配對佇列，正尋找玩家…（12 秒內配不到真人，會隨機遇到隱藏角色）");
   if(sbWaitTimer)clearTimeout(sbWaitTimer);
   sbWaitTimer=setTimeout(matchmakingTimeout,12000);
   if(sbQueueTimer)clearInterval(sbQueueTimer);
