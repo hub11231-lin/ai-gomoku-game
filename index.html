@@ -735,6 +735,10 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 .resultSlot{min-height:32px;margin:0 0 6px}
 .resultBanner{padding:3px 16px;font-size:clamp(14px,2vw,18px);border-radius:10px;border-width:1px;box-shadow:0 4px 14px #0008}
 
+/* 移除標題下方副標，標題列縮短讓棋盤上移 */
+header{min-height:60px}
+.brandLogo{width:clamp(66px,6.5vw,88px);max-height:54px}
+@media(max-width:760px){header{min-height:56px;padding:10px 96px 6px 10px}.brandLogo{width:62px;max-height:44px}}
 </style>
 </head>
 <body data-view="menu">
@@ -759,7 +763,7 @@ body[data-view="shop"] #gameMain,body[data-view="profile"] #gameMain{grid-templa
 </div>
 </div>
 
-<header><h1>♟ AI 五子棋</h1><div class="sub">15 × 15 棋盤・單機練習・32 強淘汰賽・金幣獎勵</div><img class="brandLogo" src="peter_lin_ink_logo.png" alt="Peter_林 水墨風個人 LOGO"></header>
+<header><h1>♟ AI 五子棋</h1><img class="brandLogo" src="peter_lin_ink_logo.png" alt="Peter_林 水墨風個人 LOGO"></header>
 <section id="tournamentView" class="hidden"><div class="panel"><h2 id="tourHeading">🏆 32 強淘汰賽賽程</h2><div class="status" id="tourStatus">賽程準備中…</div><div id="bracket" class="bracket"></div><div class="row"><button id="tourAction">開始本輪比賽</button><button id="tourBack" class="secondary">返回主選單</button></div></div></section>
 <section id="onlineView" class="hidden"><div class="panel">
 <h2>🌐 連線對戰</h2>
@@ -1133,7 +1137,7 @@ function fillFloorTrim(el,floorValue,msg){
 const HC_CLASSES=["rankedBotAvatar","sGodAvatar","mHiddenAvatar","wHiddenAvatar","kateHiddenAvatar","yaHiddenAvatar","chHiddenAvatar","adaHiddenAvatar","jiuHiddenAvatar","xinHiddenAvatar"];
 const YA_NAME="幽玥之刃_ψ", CH_NAME="赤焰瀾_雷霆雲", YA_CHANCE_TOURNAMENT=0.3, CH_CHANCE_TOURNAMENT=0.3, NEW_HC_CHANCE_RANKED=0.08, ADA_NAME="Ada艾妲_王", JIU_NAME="九原_神樂", XIN_NAME="錦心玥_Xinyue", ADA_JIU_CHANCE_RANKED=0.07; // 隱藏角色（等級 ???）；Ada／九原只在段位與連線模式出現
 const XIN_FLOWERS=["🌸","🌹","🌺","🌷","🌼","💐","🪷","🏵️","🥀","🌻"];
-const XIN_MESSAGES=["女王駕到，請賜教","錦心繡局，君請落子","櫻落無聲，勝負已定","妃的棋局，閒人退避","紅妝入局，願妃一戰"]; // 個人留言板（最多10字）
+const XIN_MESSAGES=["女王駕到，請賜教","錦心繡局，君請落子","櫻落無聲，勝負已定","朕的棋局，閒人退避","紅妝入局，願君一戰"]; // 個人留言板（最多10字）
 const HC_KIND_BY_NAME={"克蘿希絲◆玥":"sgod","凱爾達▽瓩":"m","瑟琳娜△魅":"w","凱特琳_みな":"kate","幽玥之刃_ψ":"ya","赤焰瀾_雷霆雲":"ch","Ada艾妲_王":"ada","九原_神樂":"jiu","錦心玥_Xinyue":"xin"};
 function hcThumb(p){const k=p&&(p.isSGod?"sgod":p.hiddenCharacter);return k?`<i class="hcThumb hc-${k}" aria-hidden="true"></i>`:"";}
 function clearOpponentArt(){
@@ -1186,12 +1190,12 @@ function applyHiddenCharacterOpponent(kind){
   fr.className="avatarFrame frame-ya hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="🌸";
   document.querySelector("#opponentPetRight").textContent="🌙";
-  document.querySelector("#opponentDecor").textContent="✦ 幽玥之刃_ψ・月夜之影 ✦";
+  document.querySelector("#opponentDecor").textContent="✦ 幽玥之刃_ψ・月下櫻影 ✦";
  }else if(kind==="ch"){
   fr.className="avatarFrame frame-ch hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="🔥";
   document.querySelector("#opponentPetRight").textContent="⚡";
-  document.querySelector("#opponentDecor").textContent="✦ 赤瀾_霆云・焰雷雙刃 ✦";
+  document.querySelector("#opponentDecor").textContent="✦ 赤焰瀾_雷霆雲・焰雷雙刃 ✦";
  }else if(kind==="ada"){
   fr.className="avatarFrame frame-ada hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="🥀";
@@ -1212,7 +1216,7 @@ function applyHiddenCharacterOpponent(kind){
   fr.className="avatarFrame frame-kate hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="❄️";
   document.querySelector("#opponentPetRight").textContent="⚡";
-  document.querySelector("#opponentDecor").textContent="✦ 凱特琳_みな・挖洗咪娜 ✦";
+  document.querySelector("#opponentDecor").textContent="✦ 凱特琳_みな・S級棋王 ✦";
  }else if(kind==="m"){
   fr.className="avatarFrame frame-keldar hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="🐉";
@@ -1225,7 +1229,7 @@ function applyHiddenCharacterOpponent(kind){
   document.querySelector("#opponentDecor").textContent="✦ 瑟琳娜△魅・月華星靈 ✦";
  }
  fr.classList.add("has-pet");
- if(kind==="ya"||kind==="ch"||kind==="ada"||kind==="jiu"||kind==="xin"){const _lv=document.querySelector("#fighterOpponentLevel");if(_lv)_lv.textContent="AI Lv.???";const _ft=document.querySelector("#fighterOpponentTitle");if(_ft)_ft.textContent=kind==="ya"?"🌙 隱藏角色・等級 ???":kind==="ada"?"🩸 隱藏角色・等級 ???":kind==="jiu"?"🔮 隱藏角色・等級 ???":kind==="xin"?"👑 AI女王・等級 ???":"🔥 隱藏角色・等級 ???";}
+ if(kind==="ya"||kind==="ch"||kind==="ada"||kind==="jiu"||kind==="xin"){const _lv=document.querySelector("#fighterOpponentLevel");if(_lv)_lv.textContent="AI Lv.???";const _ft=document.querySelector("#fighterOpponentTitle");if(_ft)_ft.textContent=kind==="ya"?"🌙 隱藏角色・等級 ???":kind==="ada"?"🩸 隱藏角色・等級 ???":kind==="jiu"?"🔮 隱藏角色・等級 ???":kind==="xin"?"👑 隱藏女王・等級 ???":"🔥 隱藏角色・等級 ???";}
  document.querySelector("#opponentDecor").style.display="";
  if(kind==="xin"){ // 女王：個人留言板、女王冠＋刀劍裝飾
   const ft=document.querySelector("#opponentFloorTrim"),msg=pickOne(XIN_MESSAGES);
