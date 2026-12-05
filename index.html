@@ -1186,12 +1186,12 @@ function applyHiddenCharacterOpponent(kind){
   fr.className="avatarFrame frame-ya hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="🌸";
   document.querySelector("#opponentPetRight").textContent="🌙";
-  document.querySelector("#opponentDecor").textContent="✦ 幽玥之刃_ψ・月下櫻影 ✦";
+  document.querySelector("#opponentDecor").textContent="✦ 幽玥之刃_ψ・月夜之影 ✦";
  }else if(kind==="ch"){
   fr.className="avatarFrame frame-ch hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="🔥";
   document.querySelector("#opponentPetRight").textContent="⚡";
-  document.querySelector("#opponentDecor").textContent="✦ 赤焰瀾_雷霆雲・焰雷雙刃 ✦";
+  document.querySelector("#opponentDecor").textContent="✦ 赤瀾_霆云・焰雷雙刃 ✦";
  }else if(kind==="ada"){
   fr.className="avatarFrame frame-ada hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="🥀";
@@ -1207,6 +1207,7 @@ function applyHiddenCharacterOpponent(kind){
   const fl=XIN_FLOWERS.slice().sort(()=>Math.random()-.5); // 寵物：隨機花朵
   document.querySelector("#opponentPetLeft").textContent=fl[0];
   document.querySelector("#opponentPetRight").textContent=fl[1];
+  document.querySelector("#opponentDecor").textContent="✦ 錦心玥_Xinyue・紅金女王 ✦";
  }else if(kind==="kate"){
   fr.className="avatarFrame frame-kate hcBigFrame";
   document.querySelector("#opponentPetLeft").textContent="❄️";
@@ -1231,6 +1232,7 @@ function applyHiddenCharacterOpponent(kind){
   fillFloorTrim(ft,"xin",msg);ft.setAttribute("aria-label","對手留言板："+msg);
   const al=document.querySelector("#opponentAccessoryLeft"),ar=document.querySelector("#opponentAccessoryRight");
   if(al)al.textContent="👑";if(ar)ar.textContent="🗡️";
+  const dc=document.querySelector("#opponentDecor");if(dc){dc.textContent="";dc.style.display="none";} // 有留言板就不顯示裝飾文字行
  }else{
  document.querySelector("#opponentFloorTrim").className="floorTrim floor-dark off";
  document.querySelector("#opponentFloorTrim").textContent="";
