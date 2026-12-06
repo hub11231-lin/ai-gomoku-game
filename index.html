@@ -761,6 +761,13 @@ header{min-height:60px}
 @keyframes leoPulse{from{filter:drop-shadow(0 0 5px #2fbf7a)}to{filter:drop-shadow(0 0 16px #d6e4dc)}}
 .floorTrim.floor-leo{background:linear-gradient(90deg,#06301d,#1fa464 40%,#cfe0d6 70%,#06301d);border-color:#cfe0d6;color:#fff;box-shadow:0 0 12px #2fbf7a99}
 .floorTrim.floor-leo .floorStripe{background:#e8f1ecaa;box-shadow:0 0 8px #9fe8c0}
+
+/* 對手是隱藏角色／假玩家時，玩家頭像與留言板跟著放大成一樣大，兩張卡等高 */
+.battleArena.bigPeer .playerFighter .avatarFrame{width:132px!important;height:132px!important}
+.battleArena.bigPeer .playerFighter .fighterAvatar{font-size:64px}
+.battleArena.bigPeer .playerFighter .floorTrim{min-height:42px}
+@media(max-width:1050px){.battleArena.bigPeer .playerFighter .avatarFrame{width:116px!important;height:116px!important}.battleArena.bigPeer .playerFighter .fighterAvatar{font-size:56px}}
+@media(max-width:760px){.battleArena.bigPeer .playerFighter .avatarFrame{width:106px!important;height:106px!important}.battleArena.bigPeer .playerFighter .fighterAvatar{font-size:50px}}
 </style>
 </head>
 <body data-view="menu">
@@ -789,12 +796,12 @@ header{min-height:60px}
 <section id="tournamentView" class="hidden"><div class="panel"><h2 id="tourHeading">🏆 32 強淘汰賽賽程</h2><div class="status" id="tourStatus">賽程準備中…</div><div id="bracket" class="bracket"></div><div class="row"><button id="tourAction">開始本輪比賽</button><button id="tourBack" class="secondary">返回主選單</button></div></div></section>
 <section id="onlineView" class="hidden"><div class="panel">
 <h2>🌐 連線對戰</h2>
-<p class="onlineLead">每局輪流先手；連線對戰獲勝 +50 金幣、落敗 +10 金幣 若離線超過20秒 則判對方獲勝!。</p>
+<p class="onlineLead">每局輪流先手；連線對戰獲勝 +50 金幣、落敗 +10 金幣，另可獲得經驗值（勝 +30、敗 +10，斷線方不計）。</p>
 <div class="onlineCard" id="supabaseMatchCard" style="max-width:680px;margin:12px auto;background:linear-gradient(145deg,#172d58,#101b3b);border:1px solid #68a9ee">
  <h3 style="text-align:center">🎯 全球隨機配對</h3>
  <p class="hintsm" style="text-align:center">尋找線上玩家，配對成功直接開始 15×15 五子棋。</p>
  <div class="row"><button type="button" id="randomMatchBtn">🔎 開始隨機配對</button><button type="button" id="cancelMatchBtn" class="secondary" disabled>取消配對</button></div>
- <div class="hintsm" style="text-align:center">配對期間請保持此頁面開啟。線上對戰獲勝 +50 金幣、落敗 +10 金幣（不計經驗值）。</div>
+ <div class="hintsm" style="text-align:center">配對期間請保持此頁面開啟。線上對戰獲勝 +50 金幣、落敗 +10 金幣，另可獲得經驗值（勝 +30、敗 +10，斷線方不計）。</div>
 </div>
 <div class="onlineGrid">
  <div class="onlineCard" id="hostCard">
@@ -846,7 +853,7 @@ header{min-height:60px}
     <div class="avatarFrame frame-cyan" id="opponentAvatarFrame"><div class="fighterAvatar" id="opponentAvatar">👾</div><span class="avatarAccessory left" id="opponentAccessoryLeft" aria-hidden="true"></span><span class="avatarAccessory right" id="opponentAccessoryRight" aria-hidden="true"></span><span class="avatarPet left" id="opponentPetLeft" aria-hidden="true"></span><span class="avatarPet right" id="opponentPetRight" aria-hidden="true"></span></div>
     <div class="fighterName" id="fighterOpponentName">宇宙 AI</div>
     <div class="fighterTitle" id="fighterOpponentTitle">星際挑戰者</div>
-    <div class="fighterStats"><span>⚔️ 戰力</span><b id="fighterOpponentLevel">AI Lv.5</b></div>
+    <div class="fighterStats"><span id="opponentStatLabel">⚔️ 戰力</span><b id="fighterOpponentLevel">AI Lv.5</b></div>
     <div class="fighterDecor" id="opponentDecor" style="display:none"></div>
     <div class="floorTrim floor-default off" id="opponentFloorTrim"></div>
   </article>
@@ -1278,6 +1285,7 @@ function clearOpponentArt(){
 }
 function setOpponentCard(name,title,avatar,detail,decor,look){
  setOpponentFlag(look&&look.country);
+ {const sl=document.querySelector("#opponentStatLabel");if(sl)sl.textContent="⚔️ 戰力";const ar=document.querySelector(".battleArena");if(ar)ar.classList.remove("bigPeer");const pf=document.querySelector("#playerFighter"),of=document.querySelector("#opponentFighter");if(pf)pf.style.minHeight="";if(of)of.style.minHeight="";}
  document.querySelector("#fighterOpponentName").textContent=name||"宇宙 AI";
  const _ft=document.querySelector("#fighterOpponentTitle");_ft.style.whiteSpace="";_ft.textContent=title||"星際挑戰者";
  document.querySelector("#fighterOpponentLevel").textContent=detail||"AI Lv.5";
@@ -1367,9 +1375,15 @@ function applyHiddenCharacterOpponent(kind){
   document.querySelector("#opponentDecor").textContent="✦ 瑟琳娜△魅・月華星靈 ✦";
  }
  fr.classList.add("has-pet");
- if(kind==="ya"||kind==="ch"||kind==="ada"||kind==="jiu"||kind==="xin"){const _lv=document.querySelector("#fighterOpponentLevel");if(_lv)_lv.textContent="AI Lv.???";const _ft=document.querySelector("#fighterOpponentTitle");if(_ft)_ft.textContent=kind==="ya"?"🌙 隱藏角色・等級 ???":kind==="ada"?"🩸 隱藏角色・等級 ???":kind==="jiu"?"🔮 隱藏角色・等級 ???":kind==="xin"?"👑 隱藏女王・等級 ???":"🔥 隱藏角色・等級 ???";}
+ if(kind==="ya"||kind==="ch"||kind==="ada"||kind==="jiu"){const _lv=document.querySelector("#fighterOpponentLevel");if(_lv)_lv.textContent="AI Lv.???";const _ft=document.querySelector("#fighterOpponentTitle");if(_ft)_ft.textContent=kind==="ya"?"🌙 隱藏角色・等級 ???":kind==="ada"?"🩸 隱藏角色・等級 ???":kind==="jiu"?"🔮 隱藏角色・等級 ???":kind==="xin"?"👑 隱藏女王・等級 ???":"🔥 隱藏角色・等級 ???";}
  document.querySelector("#opponentDecor").style.display="";
- if(kind==="leo"){const _lv=document.querySelector("#fighterOpponentLevel");if(_lv)_lv.textContent="AI Lv."+HIDDEN_FOES.leo.level;const _ft=document.querySelector("#fighterOpponentTitle");if(_ft){_ft.style.whiteSpace="pre-line";_ft.textContent=HIDDEN_FOES.leo.title;}}
+ {const ar=document.querySelector(".battleArena");if(ar)ar.classList.add("bigPeer");} // 玩家頭像／留言板同步放大成跟隱藏角色一樣大
+ if(kind==="xin"||kind==="leo"){ // 假玩家：顯示等級＋稱號＋金幣（203~2895 隨機）
+  const _lv=document.querySelector("#fighterOpponentLevel"),sl=document.querySelector("#opponentStatLabel"),_ft=document.querySelector("#fighterOpponentTitle");
+  if(sl)sl.textContent="🪙 金幣";
+  if(_lv)_lv.textContent=(203+Math.floor(Math.random()*2693)).toLocaleString("en-US");
+  if(_ft){_ft.style.whiteSpace="pre-line";_ft.textContent=HIDDEN_FOES[kind].title;}
+ }
  if(kind==="xin"){ // 女王：個人留言板、女王冠＋刀劍裝飾
   const ft=document.querySelector("#opponentFloorTrim"),msg=pickOne(XIN_MESSAGES);
   fillFloorTrim(ft,"xin",msg);ft.setAttribute("aria-label","對手留言板："+msg);
@@ -1489,12 +1503,14 @@ let resultTimer=null;const RESULT_DELAY=2400;
 function lockResultButtons(lock){["#start","#menu"].forEach(s=>{const b=document.querySelector(s);if(b)b.disabled=lock;});}
 function hideResultBanner(){const el=document.querySelector("#resultBanner");if(el){el.style.display="none";el.textContent="";}}
 
-function settleMatchReward(playerWon,isDraw){
+function settleMatchReward(playerWon,isDraw,deserter){
  if(gameRewardPaid)return;
  gameRewardPaid=true;
- if(mode==="online"||mode==="hidden"){ // 連線對戰（含配不到人時的隱藏角色對戰）：勝 +50、敗／平 +10 金幣；不計經驗值與連勝
+ if(mode==="online"||mode==="hidden"){ // 連線對戰（含配不到人時的隱藏角色對戰）：勝 +50、敗／平 +10 金幣；經驗值同一般模式（勝 +30、敗／平 +10），斷線方不計；不計連勝
   const w=!!playerWon&&!isDraw;
-  awardCoins(w?50:10,w?"連線對戰獲勝獎勵":"連線對戰完成獎勵");return;
+  awardCoins(w?50:10,w?"連線對戰獲勝獎勵":"連線對戰完成獎勵");
+  if(deserter){const ex=document.querySelector("#extra");if(ex)ex.textContent="⚠ 你因離線超過 25 秒被判落敗：本局不計經驗值。";return;}
+  awardExperience(w?30:10,w?"連線對戰獲勝":"連線對戰完成",false);return;
  }
  if(!isDraw&&(mode!=="practice"||level>=8))recordResult(playerWon?"win":"lose"); // 練習模式要電腦 Lv.8 以上才計連勝連敗
  if(mode==="ranked"){settleRankedGame(playerWon,isDraw);return;}
@@ -2288,7 +2304,7 @@ function beginOnline(){
  mode="online";entryMode="online";onlineRound=0;rematchPending=false;level=5;
  setView("online");
  setOpponentCard(peerInfo.name,`Lv.${peerInfo.lv} ${peerInfo.rank}${peerInfo.badge?"・"+peerInfo.badge:""}`,"👾",`🌐 連線玩家`,"",{...peerInfo.look,country:countryForOpponent(peerInfo.look&&peerInfo.look.country,peerInfo.name)});
- Q("#extra").textContent="連線對戰：輪到你時點擊棋盤交叉點落子。每局輪流先手，獲勝 +50 金幣、落敗 +10 金幣（不計經驗值）。";
+ Q("#extra").textContent="連線對戰：輪到你時點擊棋盤交叉點落子。每局輪流先手，獲勝 +50 金幣、落敗 +10 金幣，另可獲得經驗值（勝 +30、敗 +10，斷線方不計）。";
  onlineFresh();
 }
 function onlineFresh(){fresh((isHost===(onlineRound%2===0))?PLAYER:AI);}
@@ -2388,7 +2404,7 @@ const HIDDEN_FOES={
  ch:{name:CH_NAME,title:"🔥 隱藏角色・等級 ???",decor:"✦ 焰雷雙刃・神祕挑戰者",apply:()=>applyHiddenCharacterOpponent("ch")},
  ada:{name:ADA_NAME,title:"🩸 隱藏角色・等級 ???",decor:"✦ 赤紅暗影・神祕挑戰者",apply:()=>applyHiddenCharacterOpponent("ada")},
  jiu:{name:JIU_NAME,title:"🔮 隱藏角色・等級 ???",decor:"✦ 星月魔導・神祕挑戰者",apply:()=>applyHiddenCharacterOpponent("jiu")},
- xin:{name:XIN_NAME,title:"👑 隱藏女王・等級 ???",decor:"✦ 紅金女王・神祕挑戰者",country:"tw",apply:()=>applyHiddenCharacterOpponent("xin")},
+ xin:{name:XIN_NAME,title:"Lv.20 S級棋神★\n🏆 32強單冠王",decor:"",country:"tw",apply:()=>applyHiddenCharacterOpponent("xin")},
  leo:{name:LEO_NAME,title:"Lv.17 五子棋高手\n🔥 戰無不勝",decor:"",country:"kr",level:8,apply:()=>applyHiddenCharacterOpponent("leo")},
  w:{name:"瑟琳娜△魅",title:"🌙 CHARACTERS W・  ∞隱藏挑戰者",decor:"✦ 月華星靈・傳說級挑戰者",apply:()=>applyHiddenCharacterOpponent("w")}
 };
@@ -2407,11 +2423,14 @@ function startHiddenMatch(){
  mode="hidden";entryMode="hidden";onlineConn=false;onlineStarted=false;level=f.level||10;predict=true;
  setView("online");
  setOpponentCard(f.name,f.title,"♟","AI Lv."+(f.level||10),f.decor,null);f.apply();
+ {const ar=document.querySelector(".battleArena");if(ar)ar.classList.add("bigPeer");} // 所有隱藏角色／假玩家：玩家頭像與留言板同尺寸
  const cc=f.country||pickOne(COUNTRY_LIST)[0];setOpponentFlag(cc); // 隱藏角色國旗：女王固定台灣，其餘每場隨機
+ const syncH=()=>{const a=document.querySelector("#playerFighter"),b=document.querySelector("#opponentFighter");if(!a||!b)return;a.style.minHeight=b.style.minHeight="";const h=Math.max(a.offsetHeight,b.offsetHeight);a.style.minHeight=b.style.minHeight=h+"px";};
  if(key!=="xin"&&key!=="leo"){ // 其他隱藏角色：留言板用該國語言
   const ft=Q("#opponentFloorTrim"),m=pickOne(COUNTRY_MESSAGES[cc]);fillFloorTrim(ft,"default",m);ft.setAttribute("aria-label","對手留言板："+m);
  }
- Q("#extra").textContent="12 秒內沒有配到真人，隨機遇到隱藏角色對戰！獲勝 +50 金幣、落敗 +10 金幣（不計經驗值）。";
+ syncH();requestAnimationFrame(syncH); // 兩張卡等高
+ Q("#extra").textContent="12 秒內沒有配到真人，隨機遇到隱藏角色對戰！獲勝 +50 金幣、落敗 +10 金幣，另可獲得經驗值（勝 +30、敗 +10，斷線方不計）。";
  fresh();
  statusEl.textContent="🎲 配對逾時，隨機遇到隱藏角色「"+f.name+"」！"+statusEl.textContent;
  Q("#start").textContent="🔁 （重新配對）";
@@ -2531,7 +2550,7 @@ function applyDatabaseMatch(row){
   const fiveOwner=findFiveOwner(),boardFull=history.length>=N*N;const outcome=fiveOwner?(fiveOwner===PLAYER?"win":"lose"):row.winner?(String(row.winner)===String(sbUser.id)?"win":"lose"):boardFull?"draw":"lose";const wonByMe=outcome==="win";
   showResultBanner(outcome==="draw"?"🤝 平手！":wonByMe?"🏆 你贏了！":"😢 你輸了！",outcome);
   statusEl.textContent=outcome==="draw"?"🤝 平手！對局已結束。":wonByMe?"🏆 恭喜獲勝！對局已結束。":"😢 本局落敗，對局已結束。";
-   settleMatchReward(wonByMe,outcome==="draw");
+   settleMatchReward(wonByMe,outcome==="draw",outcome==="lose"&&!fiveOwner&&!boardFull); // 沒連成五子、棋盤也沒滿卻判輸＝自己離線超時被判負，不計經驗值
   Q("#start").textContent="🔁 再來一局（重新配對）";
  }else{
   statusEl.textContent=turn===PLAYER?"🌐 輪到你了，請落子（9 秒內）。":"🌐 等待對手落子…";
@@ -2546,7 +2565,7 @@ async function enterSupabaseMatch(st){
  setView("online");
  setOpponentCard("線上玩家","隨機配對對手","🌐","🌐 真人玩家","",null);
  myTurnNotified=null;checkSoundAt=-1;playGameSound("open");autoMark=null;hideCheckHint();sbOppSeenVal=null;sbOppSeenAt=Date.now();sbLastPresenceCheck=Date.now();sbForfeitDue=false;showOpponentOffline(false);
- Q("#extra").textContent="🌐 全球隨機配對：輪到你時點擊棋盤落子，棋步會即時同步。線上對戰獲勝 +50 金幣、落敗 +10 金幣（不計經驗值）。";
+ Q("#extra").textContent="🌐 全球隨機配對：輪到你時點擊棋盤落子，棋步會即時同步。線上對戰獲勝 +50 金幣、落敗 +10 金幣，另可獲得經驗值（勝 +30、敗 +10，斷線方不計）。";
  first=mineBlack?PLAYER:AI;turn=first;over=false;busy=false;gameRewardPaid=false;
  board=boardFromDatabase(st.board);applyOpponentProfile(st);checkOpponentPresence(st);history=[];last=null;
  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(board[r][c])history.push({r,c,p:board[r][c]});
